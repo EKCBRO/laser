@@ -31,6 +31,7 @@ let game = null;
 let mode = 'ready';
 let soundOn = true;
 let audio = null;
+let audioFailureReported = false;
 let lastFrame = 0;
 let gamepadButtons = [];
 let gamepadMoveAt = 0;
@@ -41,12 +42,51 @@ const randomInt = (min, max) => min + Math.floor(Math.random() * (max - min + 1)
 const pick = list => list[randomInt(0, list.length - 1)];
 const inBounds = (x, y) => x >= 0 && x < COLS && y >= 0 && y < ROWS;
 
-function playSound(type) {
-  if (!soundOn) return;
+function reportAudioFailure(error) {
+  if (!audioFailureReported) console.error('Unable to start game audio:', error);
+  audioFailureReported = true;
+  if (soundOn) {
+    soundButton.textContent = 'AUDIO !';
+    soundButton.title = 'Audio could not start. Check browser permissions and phone media volume.';
+    soundButton.setAttribute('aria-label', soundButton.title);
+  }
+}
+
+function clearAudioFailure() {
+  audioFailureReported = false;
+  soundButton.textContent = soundOn ? 'SOUND ON' : 'SOUND OFF';
+  soundButton.title = '';
+  soundButton.setAttribute('aria-label', 'Toggle sound');
+}
+
+function unlockAudio() {
+  if (!soundOn) return null;
   const AudioContext = window.AudioContext || window.webkitAudioContext;
-  if (!AudioContext) return;
-  if (!audio) audio = new AudioContext();
-  if (audio.state === 'suspended') audio.resume();
+  if (!AudioContext) {
+    reportAudioFailure(new Error('Web Audio is not available in this browser.'));
+    return null;
+  }
+  if (!audio || audio.state === 'closed') {
+    try {
+      audio = new AudioContext();
+    } catch (error) {
+      reportAudioFailure(error);
+      return null;
+    }
+  }
+  if (audio.state === 'suspended' || audio.state === 'interrupted') {
+    audio.resume().then(() => {
+      if (audio.state !== 'running') return;
+      clearAudioFailure();
+    }).catch(reportAudioFailure);
+  } else if (audio.state === 'running' && audioFailureReported) {
+    clearAudioFailure();
+  }
+  return audio;
+}
+
+function playSound(type) {
+  if (!unlockAudio()) return;
   if (type === 'boom') {
     const duration = .6;
     const buffer = audio.createBuffer(1, Math.ceil(audio.sampleRate * duration), audio.sampleRate);
@@ -88,7 +128,7 @@ function playSound(type) {
   oscillator.type = waveform;
   oscillator.frequency.setValueAtTime(from, audio.currentTime);
   oscillator.frequency.exponentialRampToValueAtTime(to, audio.currentTime + duration);
-  gain.gain.setValueAtTime(.035, audio.currentTime);
+  gain.gain.setValueAtTime(.08, audio.currentTime);
   gain.gain.exponentialRampToValueAtTime(.001, audio.currentTime + duration);
   oscillator.connect(gain); gain.connect(audio.destination);
   oscillator.start(); oscillator.stop(audio.currentTime + duration);
@@ -1001,6 +1041,9 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+document.addEventListener('pointerdown', unlockAudio, true);
+document.addEventListener('touchend', unlockAudio, true);
+document.addEventListener('keydown', unlockAudio, true);
 document.addEventListener('keydown', event => {
   const k = event.key.toLowerCase();
   if (instructionsDialog.open) {
@@ -1053,7 +1096,10 @@ document.getElementById('play-again').addEventListener('click', () => {
 soundButton.addEventListener('click', () => {
   soundOn = !soundOn;
   soundButton.textContent = soundOn ? 'SOUND ON' : 'SOUND OFF';
+  soundButton.title = '';
+  soundButton.setAttribute('aria-label', 'Toggle sound');
   soundButton.setAttribute('aria-pressed', String(soundOn));
+  if (soundOn) unlockAudio();
 });
 canvas.addEventListener('pointerdown', event => {
   if (mode !== 'playing' || game.transition > 0) return;

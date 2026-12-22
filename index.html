@@ -15,15 +15,15 @@
     </header>
 
     <aside id="landscape-hud" class="landscape-hud" aria-label="Game status">
-      <div class="hud-row"><span>SCORE</span><strong id="landscape-score">000000</strong></div>
+      <div class="hud-row hud-score"><span>SCORE</span><strong id="landscape-score">000000</strong></div>
       <div class="hud-row"><span>WAVE</span><strong id="landscape-wave">01</strong></div>
       <div class="hud-row"><span>RETRIES</span><strong id="landscape-retries">3</strong></div>
-      <div class="hud-row"><span>TIME LEFT</span><strong id="landscape-time">45s</strong></div>
-      <div class="hud-row"><span>LASER ENERGY</span><strong id="landscape-energy">100%</strong></div>
+      <div class="hud-row"><span>TIME</span><strong id="landscape-time">45s</strong></div>
+      <div class="hud-row"><span>ENERGY</span><strong id="landscape-energy">100%</strong></div>
       <progress id="landscape-energy-bar" max="100" value="100" aria-label="Laser energy"></progress>
       <div class="hud-note">SHOT -25%<br>TARGET +5 SEC</div>
-      <div id="landscape-message" class="hud-message"></div>
     </aside>
+    <div id="landscape-message" class="hud-message"></div>
 
     <section class="game-shell" aria-label="Photon Run game">
       <div class="screen-top"><span>SYS. ONLINE <b>●</b></span><span>REFLECT. FIRE. SURVIVE.</span><span>01 / ∞</span></div>
@@ -61,8 +61,8 @@
           <div><strong>MOVE</strong><small>ARROWS / WASD</small></div>
         </div>
         <div class="control-group action-group">
-          <div class="action-wrap"><button id="rotate" class="action-button rotate-button">A</button><strong>ROTATE</strong><small>SPACE</small></div>
-          <div class="action-wrap fire-wrap"><button id="fire" class="action-button fire-button" aria-label="Fire">B</button><strong>FIRE</strong><small>ENTER</small></div>
+          <div class="action-wrap"><button id="rotate" class="action-button rotate-button">ROTATE</button><small>SPACE</small></div>
+          <div class="action-wrap"><button id="fire" class="action-button fire-button">FIRE</button><small>ENTER</small></div>
         </div>
         <div class="control-group system-controls">
           <button id="pause">Ⅱ <span>PAUSE</span><small>P</small></button>
@@ -94,7 +94,7 @@
           <div><dt>PAUSE / RESTART</dt><dd>P / R</dd></div>
           <div><dt>INSTRUCTIONS</dt><dd>H / gamepad X</dd></div>
         </dl>
-        <p>Mouse or touch: tap a tile to select it, then tap it again to rotate. The on-screen buttons work too. On a phone in landscape, the score, status and fire button move beside the board. Use SOUND to toggle audio.</p>
+        <p>Mouse or touch: tap a tile to select it, then tap it again to rotate. The on-screen buttons work too. On a phone in landscape, the score, status and action buttons move beside the board. Use SOUND to toggle audio and check your phone's media volume.</p>
       </section>
     </div>
     <div class="guide-footer">GAME PAUSED WHILE READING <span>H / ESC TO CLOSE</span></div>
