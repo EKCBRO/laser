@@ -29,11 +29,12 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:4/3;touch-action:manipu
 footer{display:flex;justify-content:space-between;color:#435b6c;font-size:8px;letter-spacing:1px;padding:20px 2px}footer b{color:#50dff2}
 @media(max-width:650px){.cabinet{padding:16px 10px}.brand-mark{font-size:28px}h1{font-size:23px}.brand p{font-size:7px}.live{display:none}.header-right{gap:5px}.header-right .icon-button{padding:8px;font-size:8px;letter-spacing:0}.masthead{margin-bottom:14px}.game-shell{padding:5px}.screen-top,.screen-bottom{font-size:7px;letter-spacing:.5px}.control-deck{padding:14px}.controls{gap:8px}.control-group{gap:8px}.dpad{grid-template-columns:repeat(3,25px);grid-template-rows:repeat(3,25px)}.action-group{gap:10px}.action-button{width:44px;height:44px}.system-controls{flex-direction:column}.system-controls button{padding:8px}.system-controls button span{font-size:8px}.instructions{flex-wrap:wrap;font-size:8px}.instructions .tip{display:none}footer{font-size:7px}.overlay-hint{margin-top:10px}.primary-button{padding:11px 18px}.eyebrow{font-size:8px}#instructions-dialog{padding:18px}.guide-grid{grid-template-columns:1fr;gap:16px}.guide-controls{grid-column:auto}.guide-controls dl{grid-template-columns:1fr}.guide-footer{font-size:8px}}
 @media(orientation:landscape) and (max-height:500px){
-  .cabinet{position:relative;padding:4px 84px 12px 4px}
-  .masthead{height:30px;margin:0 0 2px}
+  .cabinet{position:relative;display:flex;flex-direction:column;padding:2px 84px 12px 4px}
+  .masthead{height:30px;margin:8px 0 2px}
   .brand{gap:6px}.brand-mark{font-size:22px}h1{font-size:19px}.brand p,.live{display:none}
-  .header-right{gap:5px}.header-right .icon-button{padding:7px;font-size:8px;letter-spacing:0}
-  .game-shell{width:min(100%,calc((100vh - 44px) * 4 / 3));width:min(100%,calc((100dvh - 44px) * 4 / 3));margin:auto;padding:2px}
+  .header-right{position:absolute;right:4px;top:4px;width:76px;flex-direction:column;gap:4px}
+  .header-right .icon-button{width:100%;padding:7px 2px;font-size:8px;letter-spacing:0}
+  .game-shell{order:-1;width:min(100%,calc((100vh - 8px) * 4 / 3));width:min(100%,calc((100dvh - 8px) * 4 / 3));margin:0 auto;padding:2px}
   .screen-top,.screen-bottom{display:none}
   .fire-wrap small{display:none}
   .fire-wrap strong{position:absolute;right:14px;top:calc(50vh + 33px);top:calc(50dvh + 33px);width:56px;text-align:center}
