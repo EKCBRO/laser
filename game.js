@@ -15,6 +15,14 @@ const solutionTitle = document.getElementById('solution-title');
 const soundButton = document.getElementById('sound');
 const helpButton = document.getElementById('help');
 const instructionsDialog = document.getElementById('instructions-dialog');
+const landscapeLayout = window.matchMedia('(orientation: landscape) and (max-height: 500px)');
+const landscapeScore = document.getElementById('landscape-score');
+const landscapeWave = document.getElementById('landscape-wave');
+const landscapeRetries = document.getElementById('landscape-retries');
+const landscapeTime = document.getElementById('landscape-time');
+const landscapeEnergy = document.getElementById('landscape-energy');
+const landscapeEnergyBar = document.getElementById('landscape-energy-bar');
+const landscapeMessage = document.getElementById('landscape-message');
 
 const COLS = 12, ROWS = 8, CELL = 51, LEFT = 54, TOP = 76;
 const FIRE_COST = 25, ROUND_TIME = 45, RETRY_LIMIT = 3;
@@ -803,6 +811,44 @@ function drawHud() {
   text('EACH SHOT USES 25%', 477, 50, 8, '#5d798b');
 }
 
+function boardMessage() {
+  if (!game) return '';
+  if (mode === 'solution' || (mode === 'instructions' && modeBeforeInstructions === 'solution')) {
+    return 'SOLUTION // FOLLOW THE LIT BEAMS TO THE TARGETS';
+  }
+  if (game.messageTime > 0) return game.message;
+  const {board, cursor} = game;
+  const selectedPrism = board.prism && board.prism.x === cursor.x && board.prism.y === cursor.y;
+  const selectedEmitter = board.emitters.find(emitter =>
+    emitter.rotatable && emitter.x === cursor.x && emitter.y === cursor.y);
+  if (selectedPrism) return 'PRISM ARROW = SPLIT DIRECTION  //  SPACE TO ROTATE';
+  if (selectedEmitter) return 'EMITTER SELECTED  //  SPACE TO AIM';
+  if (board.emitters.length > 1) return 'DUAL LASERS  //  MATCH GLASS & TARGET COLORS';
+  if (board.portal) return 'PORTAL: PINK IN  //  CYAN OUT  //  HIT TARGET';
+  if (board.prism) return 'ROTATE PRISM & MIRRORS  //  HIT BOTH IN ONE SHOT';
+  if (board.mirrors.has(key(cursor.x, cursor.y))) return 'MIRROR SELECTED  //  SPACE TO ROTATE';
+  return 'SELECT A MIRROR  //  FIRE WHEN READY';
+}
+
+function updateLandscapeHud() {
+  if (!landscapeLayout.matches) return;
+  const score = game ? game.score : 0, wave = game ? game.wave : 1;
+  const time = game ? game.time : ROUND_TIME, energy = game ? game.energy : 100;
+  const values = [
+    [landscapeScore, String(score).padStart(6, '0')],
+    [landscapeWave, String(wave).padStart(2, '0')],
+    [landscapeRetries, String(game ? game.retries : RETRY_LIMIT)],
+    [landscapeTime, `${Math.ceil(time)}s`],
+    [landscapeEnergy, `${Math.floor(energy)}%`],
+    [landscapeMessage, boardMessage()]
+  ];
+  for (const [element, value] of values) {
+    if (element.textContent !== value) element.textContent = value;
+  }
+  landscapeEnergyBar.value = energy;
+  landscapeEnergyBar.classList.toggle('low-energy', energy < FIRE_COST);
+}
+
 function drawBoard(now) {
   ctx.fillStyle = '#07101e'; ctx.fillRect(0, 65, 720, 475);
   ctx.fillStyle = '#091929'; ctx.fillRect(LEFT, TOP, COLS * CELL, ROWS * CELL);
@@ -901,7 +947,7 @@ function drawBoard(now) {
     clearGlow(); ctx.globalAlpha = 1; ctx.lineWidth = 1;
   }
   if (mode === 'solution') {
-    text('SOLUTION // FOLLOW THE LIT BEAMS TO THE TARGETS', 54, 511, 9, '#83aabc');
+    text(boardMessage(), 54, 511, 9, '#83aabc');
     return;
   }
   const sx = LEFT + game.cursor.x * CELL, sy = TOP + game.cursor.y * CELL;
@@ -916,7 +962,7 @@ function drawBoard(now) {
     ctx.beginPath(); ctx.moveTo(cx, cy + dy * length); ctx.lineTo(cx, cy); ctx.lineTo(cx + dx * length, cy); ctx.stroke();
   }
   clearGlow(); ctx.lineWidth = 1;
-  text(game.messageTime > 0 ? game.message : (selectedPrism ? 'PRISM ARROW = SPLIT DIRECTION  //  SPACE TO ROTATE' : selectedEmitter ? 'EMITTER SELECTED  //  SPACE TO AIM' : board.emitters && board.emitters.length > 1 ? 'DUAL LASERS  //  MATCH GLASS & TARGET COLORS' : board.portal ? 'PORTAL: PINK IN  //  CYAN OUT  //  HIT TARGET' : board.prism ? 'ROTATE PRISM & MIRRORS  //  HIT BOTH IN ONE SHOT' : selectedMirror ? 'MIRROR SELECTED  //  SPACE TO ROTATE' : 'SELECT A MIRROR  //  FIRE WHEN READY'), 54, 511, 9, '#83aabc');
+  text(boardMessage(), 54, 511, 9, '#83aabc');
   text('TARGET +5 SEC', 666, 511, 9, '#e9c271', 'right');
 }
 
@@ -951,7 +997,7 @@ function pollGamepad(now) {
 function frame(now) {
   const dt = lastFrame ? (now - lastFrame) / 1000 : 0;
   lastFrame = now;
-  pollGamepad(now); update(dt); drawHud(); drawBoard(now);
+  pollGamepad(now); update(dt); drawHud(); drawBoard(now); updateLandscapeHud();
   requestAnimationFrame(frame);
 }
 

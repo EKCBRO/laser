@@ -14,6 +14,17 @@
       <div class="header-right"><span class="live"><i></i> ARCADE MODE</span><button id="help" class="icon-button" aria-haspopup="dialog">HOW TO PLAY</button><button id="sound" class="icon-button" aria-label="Toggle sound" aria-pressed="true">SOUND ON</button></div>
     </header>
 
+    <aside id="landscape-hud" class="landscape-hud" aria-label="Game status">
+      <div class="hud-row"><span>SCORE</span><strong id="landscape-score">000000</strong></div>
+      <div class="hud-row"><span>WAVE</span><strong id="landscape-wave">01</strong></div>
+      <div class="hud-row"><span>RETRIES</span><strong id="landscape-retries">3</strong></div>
+      <div class="hud-row"><span>TIME LEFT</span><strong id="landscape-time">45s</strong></div>
+      <div class="hud-row"><span>LASER ENERGY</span><strong id="landscape-energy">100%</strong></div>
+      <progress id="landscape-energy-bar" max="100" value="100" aria-label="Laser energy"></progress>
+      <div class="hud-note">SHOT -25%<br>TARGET +5 SEC</div>
+      <div id="landscape-message" class="hud-message"></div>
+    </aside>
+
     <section class="game-shell" aria-label="Photon Run game">
       <div class="screen-top"><span>SYS. ONLINE <b>●</b></span><span>REFLECT. FIRE. SURVIVE.</span><span>01 / ∞</span></div>
       <div class="screen">
@@ -30,7 +41,7 @@
         </div>
       </div>
       <div id="solution-panel" class="solution-panel" hidden aria-live="polite">
-        <div><strong id="solution-title"></strong><p>Final score shown above. The lit beams and rotated pieces show one route to every target.</p></div>
+        <div><strong id="solution-title"></strong><p>Final score shown on screen. The lit beams and rotated pieces show one route to every target.</p></div>
         <button id="play-again" class="primary-button">PLAY AGAIN <span>→</span></button>
       </div>
       <div class="screen-bottom"><span>✦ &nbsp; PHOTON SYSTEMS</span><span>HIGH VOLTAGE &nbsp; // &nbsp; HIGH SCORE</span><span>© 2084</span></div>
@@ -83,7 +94,7 @@
           <div><dt>PAUSE / RESTART</dt><dd>P / R</dd></div>
           <div><dt>INSTRUCTIONS</dt><dd>H / gamepad X</dd></div>
         </dl>
-        <p>Mouse or touch: tap a tile to select it, then tap it again to rotate. The on-screen buttons work too. On a phone in landscape, the fire button moves beside the board. Use SOUND to toggle audio.</p>
+        <p>Mouse or touch: tap a tile to select it, then tap it again to rotate. The on-screen buttons work too. On a phone in landscape, the score, status and fire button move beside the board. Use SOUND to toggle audio.</p>
       </section>
     </div>
     <div class="guide-footer">GAME PAUSED WHILE READING <span>H / ESC TO CLOSE</span></div>
