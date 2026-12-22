@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#050915">
+  <title>Photon Run — Neon Arcade</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="cabinet">
+    <header class="masthead">
+      <div class="brand"><span class="brand-mark">✦</span><div><h1>PHOTON <span>RUN</span></h1><p>LIGHT IS YOUR WEAPON</p></div></div>
+      <div class="header-right"><span class="live"><i></i> ARCADE MODE</span><button id="help" class="icon-button" aria-haspopup="dialog">HOW TO PLAY</button><button id="sound" class="icon-button" aria-label="Toggle sound" aria-pressed="true">SOUND ON</button></div>
+    </header>
+
+    <section class="game-shell" aria-label="Photon Run game">
+      <div class="screen-top"><span>SYS. ONLINE <b>●</b></span><span>REFLECT. FIRE. SURVIVE.</span><span>01 / ∞</span></div>
+      <div class="screen">
+        <canvas id="game" width="720" height="540" tabindex="-1" aria-label="Game board. Use arrow keys or WASD to move, space to rotate a mirror, prism, or later-wave emitter, and enter to fire."></canvas>
+        <div id="overlay" class="overlay">
+          <div class="overlay-content">
+            <div id="overlay-eyebrow" class="eyebrow"><span>✦</span> INSERT YOURSELF INTO THE GAME <span>✦</span></div>
+            <h2 id="overlay-title">BEND THE <em>LIGHT.</em></h2>
+            <p id="overlay-message">Rotate mirrors and prisms. Find the targets.<br>Three retries per wave. Score carries over.</p>
+            <div id="final-score" class="final-score" hidden></div>
+            <button id="start" class="primary-button">START RUN <span>→</span></button>
+            <div id="overlay-hint" class="overlay-hint">PRESS START OR ENTER TO PLAY</div>
+          </div>
+        </div>
+      </div>
+      <div id="solution-panel" class="solution-panel" hidden aria-live="polite">
+        <div><strong id="solution-title"></strong><p>Final score shown above. The lit beams and rotated pieces show one route to every target.</p></div>
+        <button id="play-again" class="primary-button">PLAY AGAIN <span>→</span></button>
+      </div>
+      <div class="screen-bottom"><span>✦ &nbsp; PHOTON SYSTEMS</span><span>HIGH VOLTAGE &nbsp; // &nbsp; HIGH SCORE</span><span>© 2084</span></div>
+    </section>
+
+    <section class="control-deck" aria-label="Game controls">
+      <div class="control-title"><span>MISSION CONTROL</span><span class="control-line"></span><span>PLAYER 01</span></div>
+      <div class="controls">
+        <div class="control-group movement">
+          <div class="dpad" aria-label="Move selection">
+            <button data-move="up" aria-label="Move up">▲</button>
+            <button data-move="left" aria-label="Move left">◀</button>
+            <span></span>
+            <button data-move="right" aria-label="Move right">▶</button>
+            <button data-move="down" aria-label="Move down">▼</button>
+          </div>
+          <div><strong>MOVE</strong><small>ARROWS / WASD</small></div>
+        </div>
+        <div class="control-group action-group">
+          <div class="action-wrap"><button id="rotate" class="action-button rotate-button">A</button><strong>ROTATE</strong><small>SPACE</small></div>
+          <div class="action-wrap"><button id="fire" class="action-button fire-button">B</button><strong>FIRE</strong><small>ENTER</small></div>
+        </div>
+        <div class="control-group system-controls">
+          <button id="pause">Ⅱ <span>PAUSE</span><small>P</small></button>
+          <button id="restart">↻ <span>RESTART</span><small>R</small></button>
+        </div>
+      </div>
+      <div class="instructions"><span><b>01</b> SELECT MIRROR / PRISM / EMITTER</span><span><b>02</b> ROTATE</span><span><b>03</b> FIRE AT THE TARGETS</span><span class="tip">PRISM ARROW = SPLIT DIRECTION</span></div>
+    </section>
+    <footer><span>DESIGNED FOR THE ARCADE · BUILT FOR THE BOLD</span><span>NO COINS REQUIRED <b>✦</b></span></footer>
+  </main>
+  <dialog id="instructions-dialog" aria-labelledby="instructions-title">
+    <div class="guide-header">
+      <div><p class="guide-eyebrow">PHOTON SYSTEMS // PLAYER MANUAL</p><h2 id="instructions-title">HOW TO <em>PLAY.</em></h2></div>
+      <button id="close-instructions" class="icon-button" aria-label="Close instructions" autofocus>✕</button>
+    </div>
+    <div class="guide-grid">
+      <section><h3>01 // THE MISSION</h3><p>Guide the cyan emitter's laser into the gold target. Select blue mirrors and rotate them between / and \ to redirect the beam. Walls stop the laser; red drones earn bonus points when hit.</p></section>
+      <section><h3>02 // PRISM WAVES</h3><p>Every third wave has a purple prism. Rotate it through four positions: its arrow points the split beam, while the original beam continues straight. Hit all targets in the same shot. If the arrow points straight ahead, the beams overlap.</p></section>
+      <section><h3>03 // PORTALS</h3><p>Starting at wave 7, aim a beam out through the pink IN portal. It re-enters through the cyan OUT portal, which can be on any side of the grid. Other edges stop the beam. Portals preserve its color.</p></section>
+      <section><h3>04 // DUAL LASERS & GLASS</h3><p>From wave 11, the pink/red and green lasers fire together. Each beam has two routes: choose the lane with matching glass. Red glass marked R only lets red through; green glass marked G only lets green through. Hit both matching targets in the same shot. Prisms preserve the beam's color. From wave 15, emitters can appear inside the grid: select and rotate them through four directions to aim.</p></section>
+      <section><h3>05 // TIME & ENERGY</h3><p>Start with 45 seconds. New features have a briefing before the timer runs; press Start or Enter to begin. Clearing a wave adds 5 seconds, up to 60. Each shot costs 25% energy, even with two lasers; energy recharges automatically. Efficient solutions earn more points.</p></section>
+      <section><h3>06 // RETRIES</h3><p>When time expires, retry the same wave up to three times. Each retry restores the board, energy and 45-second timer. Your score carries over; each drone awards points once per wave. Retries refresh on the next wave. After the last attempt, the solved board and beam paths are shown before you start a new run.</p></section>
+      <section class="guide-controls"><h3>07 // CONTROLS</h3>
+        <dl>
+          <div><dt>MOVE SELECTION</dt><dd>Arrow keys / WASD / joystick</dd></div>
+          <div><dt>ROTATE</dt><dd>Space / gamepad A</dd></div>
+          <div><dt>FIRE</dt><dd>Enter / gamepad B</dd></div>
+          <div><dt>START / RESUME</dt><dd>Enter / Start</dd></div>
+          <div><dt>PAUSE / RESTART</dt><dd>P / R</dd></div>
+          <div><dt>INSTRUCTIONS</dt><dd>H / gamepad X</dd></div>
+        </dl>
+        <p>Mouse or touch: tap a tile to select it, then tap it again to rotate. The on-screen buttons work too. Use SOUND to toggle audio.</p>
+      </section>
+    </div>
+    <div class="guide-footer">GAME PAUSED WHILE READING <span>H / ESC TO CLOSE</span></div>
+  </dialog>
+  <script src="game.js"></script>
+</body>
+</html>
