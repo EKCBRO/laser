@@ -28,3 +28,20 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:4/3;touch-action:manipu
 .instructions{border-top:1px solid #1e3141;padding-top:16px;display:flex;justify-content:space-between;gap:10px;color:#758fa1;font-size:9px;letter-spacing:.5px}.instructions b{color:#51d9ef}.instructions .tip{color:#e1b45e}
 footer{display:flex;justify-content:space-between;color:#435b6c;font-size:8px;letter-spacing:1px;padding:20px 2px}footer b{color:#50dff2}
 @media(max-width:650px){.cabinet{padding:16px 10px}.brand-mark{font-size:28px}h1{font-size:23px}.brand p{font-size:7px}.live{display:none}.header-right{gap:5px}.header-right .icon-button{padding:8px;font-size:8px;letter-spacing:0}.masthead{margin-bottom:14px}.game-shell{padding:5px}.screen-top,.screen-bottom{font-size:7px;letter-spacing:.5px}.control-deck{padding:14px}.controls{gap:8px}.control-group{gap:8px}.dpad{grid-template-columns:repeat(3,25px);grid-template-rows:repeat(3,25px)}.action-group{gap:10px}.action-button{width:44px;height:44px}.system-controls{flex-direction:column}.system-controls button{padding:8px}.system-controls button span{font-size:8px}.instructions{flex-wrap:wrap;font-size:8px}.instructions .tip{display:none}footer{font-size:7px}.overlay-hint{margin-top:10px}.primary-button{padding:11px 18px}.eyebrow{font-size:8px}#instructions-dialog{padding:18px}.guide-grid{grid-template-columns:1fr;gap:16px}.guide-controls{grid-column:auto}.guide-controls dl{grid-template-columns:1fr}.guide-footer{font-size:8px}}
+@media(orientation:landscape) and (max-height:500px){
+  .cabinet{position:relative;padding:4px 84px 12px 4px}
+  .masthead{height:30px;margin:0 0 2px}
+  .brand{gap:6px}.brand-mark{font-size:22px}h1{font-size:19px}.brand p,.live{display:none}
+  .header-right{gap:5px}.header-right .icon-button{padding:7px;font-size:8px;letter-spacing:0}
+  .game-shell{width:min(100%,calc((100vh - 44px) * 4 / 3));width:min(100%,calc((100dvh - 44px) * 4 / 3));margin:auto;padding:2px}
+  .screen-top,.screen-bottom{display:none}
+  .fire-wrap small{display:none}
+  .fire-wrap strong{position:absolute;right:14px;top:calc(50vh + 33px);top:calc(50dvh + 33px);width:56px;text-align:center}
+  #fire{position:absolute;right:14px;top:calc(50vh - 28px);top:calc(50dvh - 28px);z-index:1;width:56px;height:56px;margin:0}
+  .overlay-content{max-height:100%;overflow:auto;padding:8px}
+  .overlay h2{font-size:clamp(22px,6vh,32px);margin:6px 0}
+  .overlay p{font-size:10px;line-height:1.3;margin:5px 0}
+  .overlay .primary-button{padding:9px 16px;margin-top:5px}
+  .overlay-hint{margin-top:6px;font-size:8px}.eyebrow{font-size:8px}
+  .final-score{font-size:16px;margin:4px 0}
+}

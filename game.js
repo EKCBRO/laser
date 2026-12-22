@@ -1000,7 +1000,10 @@ document.getElementById('fire').addEventListener('click', () => { if (mode === '
 document.getElementById('pause').addEventListener('click', togglePause);
 document.getElementById('restart').addEventListener('click', newGame);
 startButton.addEventListener('click', startOrResume);
-document.getElementById('play-again').addEventListener('click', newGame);
+document.getElementById('play-again').addEventListener('click', () => {
+  newGame();
+  overlay.scrollIntoView({block: 'nearest'});
+});
 soundButton.addEventListener('click', () => {
   soundOn = !soundOn;
   soundButton.textContent = soundOn ? 'SOUND ON' : 'SOUND OFF';
