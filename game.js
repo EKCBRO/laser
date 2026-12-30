@@ -18,6 +18,7 @@ const soundButton = document.getElementById('sound');
 const helpButton = document.getElementById('help');
 const instructionsDialog = document.getElementById('instructions-dialog');
 const landscapeLayout = window.matchMedia('(orientation: landscape) and (max-height: 500px)');
+const phoneLandscape = window.matchMedia('(pointer: coarse) and (orientation: landscape) and (max-height: 500px)');
 const landscapeScore = document.getElementById('landscape-score');
 const landscapeWave = document.getElementById('landscape-wave');
 const landscapeRetries = document.getElementById('landscape-retries');
@@ -42,6 +43,7 @@ let lastFrame = 0;
 let gamepadButtons = [];
 let gamepadMoveAt = 0;
 let modeBeforeInstructions = null;
+let fullscreenRequestedForRun = false;
 
 const key = (x, y) => `${x},${y}`;
 const randomInt = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
@@ -597,6 +599,16 @@ function startOrResume() {
   else if (mode !== 'playing') newGame();
 }
 
+function requestPhoneFullscreen() {
+  if (!phoneLandscape.matches || fullscreenRequestedForRun) return;
+  fullscreenRequestedForRun = true;
+  if (document.fullscreenElement || !document.fullscreenEnabled ||
+      !document.documentElement.requestFullscreen) return;
+  document.documentElement.requestFullscreen().catch(error => {
+    console.warn('Unable to enter fullscreen:', error);
+  });
+}
+
 function moveCursor(dx, dy) {
   if (mode !== 'playing' || game.transition > 0) return;
   game.cursor.x = Math.max(0, Math.min(COLS - 1, game.cursor.x + dx));
@@ -1118,8 +1130,13 @@ instructionsDialog.addEventListener('close', () => {
 });
 document.getElementById('rotate').addEventListener('click', () => rotateSelected());
 document.getElementById('fire').addEventListener('click', () => { if (mode === 'playing') fireLaser(); else startOrResume(); });
-startButton.addEventListener('click', startOrResume);
+startButton.addEventListener('click', () => {
+  if (mode === 'ready' || (mode === 'briefing' && game.wave === 1)) requestPhoneFullscreen();
+  startOrResume();
+});
 document.getElementById('play-again').addEventListener('click', () => {
+  fullscreenRequestedForRun = false;
+  requestPhoneFullscreen();
   newGame();
   overlay.scrollIntoView({block: 'nearest'});
 });

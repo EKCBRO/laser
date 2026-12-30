@@ -14,6 +14,9 @@ python -m http.server 8000 --bind 127.0.0.1
 Open http://localhost:8000 in a browser. On an Android emulator running on
 the same computer, use http://10.0.2.2:8000. Stop the server with Ctrl+C.
 
+On a landscape phone, starting a run requests fullscreen if the browser
+supports it. Some browsers may keep their address bar visible.
+
 ## Share online with GitHub Pages
 
 Publish this folder as a public GitHub repository, then open the repository's
