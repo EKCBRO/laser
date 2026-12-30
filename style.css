@@ -61,8 +61,8 @@ footer{display:flex;justify-content:space-between;color:#435b6c;font-size:8px;le
   .cabinet{--action-half:clamp(32px,10vh,40px);--action-size:calc(var(--action-half) + var(--action-half));position:relative;display:flex;flex-direction:column;padding:2px 120px 12px 4px}
   .masthead{height:30px;margin:8px 0 2px}
   .brand{gap:6px}.brand-mark{font-size:22px}h1{font-size:19px}.brand p,.live{display:none}
-  .header-right{position:absolute;right:4px;top:4px;width:112px;gap:4px}
-  .header-right .icon-button{flex:1;padding:6px 2px;font-size:8px;letter-spacing:0}
+  .header-right{position:absolute;right:4px;top:4px;width:112px;gap:4px;align-items:stretch}
+  .header-right .icon-button{flex:1 1 0;min-width:0;min-height:24px;padding:2px;font-size:8px;line-height:1.1;letter-spacing:0}
   .game-shell{order:-1;width:min(100%,calc((100vh - 8px) * 648 / 440));width:min(100%,calc((100dvh - 8px) * 648 / 440));margin:0 auto;padding:2px}
   .screen{aspect-ratio:648 / 440}
   canvas{position:absolute;width:111.111111%;left:-5.555556%;top:-13.636364%}
