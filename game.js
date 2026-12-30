@@ -28,11 +28,22 @@ const landscapeEnergyBar = document.getElementById('landscape-energy-bar');
 const landscapeMessage = document.getElementById('landscape-message');
 const gameStatus = document.getElementById('game-status');
 const targetWarning = document.getElementById('target-warning');
+const targetSuccess = document.getElementById('target-success');
+const targetSuccessTitle = document.getElementById('target-success-title');
+const scoreInfo = document.getElementById('score-info');
+const scoreBreakdown = document.getElementById('score-breakdown');
 const rotateHint = document.getElementById('rotate-hint');
+const openingTitle = overlayTitle.innerHTML;
+const openingMessage = overlayMessage.innerHTML;
+const openingButton = startButton.innerHTML;
 
 const COLS = 12, ROWS = 8, CELL = 51, LEFT = 54, TOP = 76;
 const FIRE_COST = 25, ROUND_TIME = 45, RETRY_LIMIT = 3;
+const TARGET_POINTS = 100, ROBOT_POINTS = 25, TIME_BONUS_POINTS = 50, TIME_BONUS_INTERVAL = 5;
+const TARGET_EXPLOSION_DURATION = .8, SUCCESS_MESSAGE_DURATION = 2.5;
+const MIN_BLASTER_SHIFT = 4, MIN_TARGET_SHIFT = 3;
 const PARTIAL_TARGET_MESSAGE = 'You must destroy both targets with one shot. Try again.';
+const PARTIAL_MANY_TARGETS_MESSAGE = 'You must destroy all targets with one shot. Try again.';
 const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 let game = null;
 let mode = 'ready';
@@ -44,11 +55,15 @@ let gamepadButtons = [];
 let gamepadMoveAt = 0;
 let modeBeforeInstructions = null;
 let fullscreenRequestedForRun = false;
+let cheatProgress = 0;
+let hardSplashTaps = 0;
 
 const key = (x, y) => `${x},${y}`;
 const randomInt = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
 const pick = list => list[randomInt(0, list.length - 1)];
 const inBounds = (x, y) => x >= 0 && x < COLS && y >= 0 && y < ROWS;
+const boardPrisms = board => board.prisms || (board.prism ? [board.prism] : []);
+const boardPortals = board => board.portals || (board.portal ? [board.portal] : []);
 
 function reportAudioFailure(error) {
   if (!audioFailureReported) console.error('Unable to start game audio:', error);
@@ -142,33 +157,89 @@ function playSound(type) {
   oscillator.start(); oscillator.stop(audio.currentTime + duration);
 }
 
+function noticeablyDifferent(board, previous, rotated) {
+  if (!previous) return true;
+  const position = item => rotated ? {x: COLS - 1 - item.x, y: ROWS - 1 - item.y} : item;
+  const distance = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+  for (const emitter of board.emitters) {
+    const old = previous.emitters.find(item => (item.color || 'red') === (emitter.color || 'red'));
+    if (old && distance(position(emitter), old) < MIN_BLASTER_SHIFT) return false;
+  }
+  return board.targets.some(target => {
+    const comparable = previous.targets.filter(old => !target.color || !old.color || old.color === target.color);
+    return comparable.every(old => distance(position(target), old) >= MIN_TARGET_SHIFT);
+  });
+}
+
+function rotateBoard(board) {
+  const rotatePosition = item => { item.x = COLS - 1 - item.x; item.y = ROWS - 1 - item.y; };
+  const rotateDirection = direction => (direction + 2) % 4;
+  const rotateKey = position => {
+    const [x, y] = position.split(',').map(Number);
+    return key(COLS - 1 - x, ROWS - 1 - y);
+  };
+  for (const emitter of board.emitters) {
+    rotatePosition(emitter);
+    emitter.direction = rotateDirection(emitter.direction === undefined ? 0 : emitter.direction);
+    if (emitter.solution !== undefined) emitter.solution = rotateDirection(emitter.solution);
+  }
+  for (const target of board.targets) rotatePosition(target);
+  for (const prism of boardPrisms(board)) {
+    rotatePosition(prism);
+    prism.direction = rotateDirection(prism.direction);
+    prism.solution = rotateDirection(prism.solution);
+  }
+  for (const portal of boardPortals(board)) {
+    for (const endpoint of [portal.entry, portal.exit]) {
+      const horizontal = endpoint.side === 'left' || endpoint.side === 'right';
+      endpoint.side = {left: 'right', right: 'left', top: 'bottom', bottom: 'top'}[endpoint.side];
+      endpoint.index = (horizontal ? ROWS : COLS) - 1 - endpoint.index;
+    }
+  }
+  board.filters = new Map([...board.filters].map(([position, color]) => [rotateKey(position), color]));
+  board.walls = new Set([...board.walls].map(rotateKey));
+  // A half-turn preserves both mirror angles and their saved solutions.
+  board.mirrors = new Map([...board.mirrors].map(([position, mirror]) => {
+    rotatePosition(mirror);
+    return [rotateKey(position), mirror];
+  }));
+  for (const enemy of board.enemies) {
+    rotatePosition(enemy);
+    enemy.direction = rotateDirection(enemy.direction);
+  }
+}
+
 // Reserve a winding route before placing decoys and walls. Later waves add
 // turns; saved mirror orientations make every generated route solvable.
-function generateWave(wave) {
+function generateWave(wave, previous = null) {
   for (let attempt = 0; attempt < 100; attempt++) {
     const board = buildWave(wave);
+    const orientations = [false, true].filter(rotated => noticeablyDifferent(board, previous, rotated));
+    if (!orientations.length) continue;
     const solved = solvedBoard(board);
     if (traceBeam(solved).hitTargets.size !== solved.targets.length) continue;
-    if (wave < 15) return board;
-    let safe = true;
-    for (const emitter of board.emitters) {
-      const candidates = [];
-      for (const direction of [0, 1, 2, 3]) {
-        if (direction === emitter.solution) continue;
-        const probe = {...emitter, direction};
-        if (traceBeam({...solved, emitters: [probe]}).hitTargets.size) {
-          safe = false;
-          break;
+    if (wave >= 15) {
+      let safe = true;
+      for (const emitter of board.emitters) {
+        const candidates = [];
+        for (const direction of [0, 1, 2, 3]) {
+          if (direction === emitter.solution) continue;
+          const probe = {...emitter, direction};
+          if (traceBeam({...solved, emitters: [probe]}).hitTargets.size) {
+            safe = false;
+            break;
+          }
+          if (!traceBeam({...board, emitters: [probe]}).hitTargets.size) candidates.push(direction);
         }
-        if (!traceBeam({...board, emitters: [probe]}).hitTargets.size) candidates.push(direction);
+        if (!safe || !candidates.length) { safe = false; break; }
+        emitter.direction = pick(candidates);
       }
-      if (!safe || !candidates.length) { safe = false; break; }
-      emitter.direction = pick(candidates);
-      emitter.rotationCost = (emitter.solution - emitter.direction + 4) % 4;
+      if (!safe) continue;
     }
-    if (safe) return board;
+    if (pick(orientations)) rotateBoard(board);
+    return board;
   }
-  throw new Error(`Could not generate an unsolved wave ${wave}`);
+  throw new Error(`Could not generate a varied, unsolved wave ${wave}`);
 }
 
 function buildWave(wave) {
@@ -219,7 +290,7 @@ function buildWave(wave) {
       if (!movable) return {x, y, color};
       const solution = DIRS.findIndex(([dx, dy]) => dx === Math.sign(nextX - x) && dy === Math.sign(nextY - y));
       const direction = pick([0, 1, 2, 3].filter(value => value !== solution));
-      return {x, y, color, direction, solution, rotatable: true, rotationCost: (solution - direction + 4) % 4};
+      return {x, y, color, direction, solution, rotatable: true};
     };
     emitter = makeEmitter(paths[0], 'red');
     extraEmitter = makeEmitter(paths[2], 'cyan');
@@ -235,7 +306,7 @@ function buildWave(wave) {
     if (prismWave) {
       const [x, y] = paths[2][1], solution = paths[2][2][1] > y ? 1 : 3;
       const direction = pick([0, 1, 2, 3].filter(value => value !== solution));
-      prism = {x, y, direction, solution, rotationCost: (solution - direction + 4) % 4};
+      prism = {x, y, direction, solution};
       fixedWalls.add(key(transformX(greenMiddle ? 0 : 7), y));
       const straight = Math.sign(x - paths[2][0][0]);
       for (let px = x + straight; px >= 0 && px < COLS; px += straight) decoyExclusions.add(key(px, y));
@@ -290,7 +361,7 @@ function buildWave(wave) {
     const solution = turn === 1 ? 1 : 3;
     const direction = pick([0, 1, 2, 3].filter(value => value !== solution));
     emitter = {x: 0, y};
-    prism = {x, y, direction, solution, rotationCost: (solution - direction + 4) % 4};
+    prism = {x, y, direction, solution};
     paths = [
       [[0, y], [x, y], [farX, y], [farX, y + turn * 2], [targetX, y + turn * 2]],
       [[x, y], [x, y + turn * 3], [branchX, y + turn * 3], [branchX, y + turn * 4]]
@@ -416,6 +487,84 @@ function buildWave(wave) {
   return {emitter, emitters: extraEmitter ? [emitter, extraEmitter] : [emitter], targets, prism, portal, filters, mirrors, walls, enemies};
 }
 
+function generateHardWave() {
+  const emitters = [], targets = [], prisms = [], portals = [];
+  const mirrors = new Map(), filters = new Map(), reserved = new Set();
+  // Separate four-row lanes keep prism branches and portal routes independent.
+  const reserve = (x, y) => reserved.add(key(x, y));
+  const addMirror = (x, y) => {
+    mirrors.set(key(x, y), {x, y, angle: 135, solution: 45});
+    reserve(x, y);
+  };
+  const portalLanes = pick([[0], [1], [0, 1]]);
+  for (const [lane, y] of [0, 4].entries()) {
+    const color = lane === 0 ? 'red' : 'cyan';
+    emitters.push({x: 0, y, color, direction: pick([1, 2, 3]), solution: 0, rotatable: true});
+    for (let x = 0; x < COLS; x++) reserve(x, y);
+    const positions = [2, 4, 6, 8];
+    for (let i = positions.length - 1; i > 0; i--) {
+      const j = randomInt(0, i); [positions[i], positions[j]] = [positions[j], positions[i]];
+    }
+    for (const x of positions.slice(0, randomInt(1, positions.length))) {
+      prisms.push({x, y, direction: pick([0, 2, 3]), solution: 1});
+      addMirror(x, y + 1);
+      targets.push({x: x + 1, y: y + 1, color});
+      reserve(x + 1, y + 1);
+    }
+    filters.set(key(10, y), color);
+    if (Math.random() < .5) filters.set(key(9, y), color);
+    if (portalLanes.includes(lane)) {
+      portals.push({entry: {side: 'right', index: y}, exit: {side: 'left', index: y + 2}});
+      for (let x = 0; x <= 2; x++) reserve(x, y + 2);
+      for (let x = 2; x <= 10; x++) reserve(x, y + 3);
+      addMirror(2, y + 2);
+      addMirror(2, y + 3);
+      filters.set(key(6, y + 3), color);
+      targets.push({x: 10, y: y + 3, color});
+    } else {
+      targets.push({x: 11, y, color});
+    }
+    if (Math.random() < .5) {
+      emitters.push({x: 10, y: y + 1, color, direction: pick([1, 2, 3]), solution: 0, rotatable: true});
+      targets.push({x: 11, y: y + 1, color});
+      reserve(10, y + 1); reserve(11, y + 1);
+    }
+  }
+  const free = [];
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    if (!reserved.has(key(x, y))) free.push({x, y});
+  }
+  for (let i = free.length - 1; i > 0; i--) {
+    const j = randomInt(0, i); [free[i], free[j]] = [free[j], free[i]];
+  }
+  const walls = new Set(), enemies = [];
+  const count = () => randomInt(1, Math.max(1, Math.floor(free.length / 6)));
+  for (let i = 0, n = count(); i < n; i++) {
+    const {x, y} = free.pop();
+    walls.add(key(x, y));
+  }
+  for (let i = 0, n = count(); i < n; i++) {
+    const {x, y} = free.pop();
+    mirrors.set(key(x, y), {x, y, angle: pick([45, 135])});
+  }
+  for (let i = 0, n = count(); i < n; i++) {
+    const {x, y} = free.pop();
+    filters.set(key(x, y), pick(['red', 'cyan']));
+  }
+  for (let i = 0, n = count(); i < n; i++) {
+    const {x, y} = free.pop();
+    enemies.push({x, y, id: i, direction: randomInt(0, 3), clock: Math.random() * .5});
+  }
+  const board = {emitter: emitters[0], emitters, targets, prism: prisms[0], prisms,
+    portal: portals[0], portals, filters, mirrors, walls, enemies};
+  if (Math.random() < .5) rotateBoard(board);
+  const solved = solvedBoard(board);
+  if (traceBeam(solved).hitTargets.size !== targets.length || traceBeam(board).hitTargets.size === targets.length) {
+    throw new Error('Could not generate an unsolved hard challenge');
+  }
+  return board;
+}
+
 function portalOutside(endpoint) {
   if (endpoint.side === 'left') return {x: -1, y: endpoint.index, dx: 1, dy: 0};
   if (endpoint.side === 'right') return {x: COLS, y: endpoint.index, dx: -1, dy: 0};
@@ -426,6 +575,7 @@ function portalOutside(endpoint) {
 // Each prism branch and portal exit is traced independently; repeated cell
 // and direction states terminate loops, including those passing through portals.
 function traceBeam(board) {
+  const portals = boardPortals(board), prisms = boardPrisms(board);
   const queue = (board.emitters || [board.emitter]).map(emitter => {
     const [dx, dy] = DIRS[emitter.direction === undefined ? 0 : emitter.direction];
     return {x: emitter.x, y: emitter.y, dx, dy, color: emitter.color || 'red'};
@@ -442,11 +592,12 @@ function traceBeam(board) {
       x += dx; y += dy;
       if (!inBounds(x, y)) {
         points.push({x: x + .5 - dx * .5, y: y + .5 - dy * .5});
-        if (board.portal) {
-          const entry = portalOutside(board.portal.entry);
+        for (const portal of portals) {
+          const entry = portalOutside(portal.entry);
           if (x === entry.x && y === entry.y && dx === -entry.dx && dy === -entry.dy) {
             usedPortal = true;
-            queue.push({...portalOutside(board.portal.exit), fromPortal: true, color});
+            queue.push({...portalOutside(portal.exit), fromPortal: true, color});
+            break;
           }
         }
         break;
@@ -466,8 +617,9 @@ function traceBeam(board) {
         if (!target.color || target.color === color) hitTargets.add(key(x, y));
         break;
       }
-      if (board.prism && board.prism.x === x && board.prism.y === y) {
-        const [splitX, splitY] = DIRS[board.prism.direction];
+      const prism = prisms.find(item => item.x === x && item.y === y);
+      if (prism) {
+        const [splitX, splitY] = DIRS[prism.direction];
         if (splitX !== dx || splitY !== dy) queue.push({x, y, dx: splitX, dy: splitY, color});
       }
       const mirror = board.mirrors.get(key(x, y));
@@ -479,12 +631,14 @@ function traceBeam(board) {
 
 function cloneBoard(board) {
   const emitters = (board.emitters || [board.emitter]).map(emitter => ({...emitter}));
+  const prisms = boardPrisms(board).map(prism => ({...prism}));
+  const portals = boardPortals(board).map(portal => ({entry: {...portal.entry}, exit: {...portal.exit}}));
   return {
     emitter: emitters[0],
     emitters,
     targets: board.targets.map(target => ({...target})),
-    prism: board.prism ? {...board.prism} : null,
-    portal: board.portal ? {entry: {...board.portal.entry}, exit: {...board.portal.exit}} : null,
+    prism: prisms[0] || null, prisms,
+    portal: portals[0] || null, portals,
     filters: new Map(board.filters || []),
     mirrors: new Map([...board.mirrors].map(([position, mirror]) => [position, {...mirror}])),
     walls: new Set(board.walls),
@@ -497,31 +651,38 @@ function solvedBoard(board) {
   for (const mirror of solved.mirrors.values()) {
     if (mirror.solution !== undefined) mirror.angle = mirror.solution;
   }
-  if (solved.prism) solved.prism.direction = solved.prism.solution;
+  for (const prism of boardPrisms(solved)) prism.direction = prism.solution;
   for (const emitter of solved.emitters) {
     if (emitter.solution !== undefined) emitter.direction = emitter.solution;
   }
   return solved;
 }
 
-function newGame() {
-  const board = generateWave(1);
-  game = {score: 0, wave: 1, time: ROUND_TIME, energy: 100, board, initialBoard: cloneBoard(board),
+function newGame(hard = false) {
+  const board = hard ? generateHardWave() : generateWave(1);
+  cheatProgress = 0;
+  hardSplashTaps = 0;
+  game = {score: 0, wave: 1, isHard: hard, time: ROUND_TIME, energy: 100, board, initialBoard: cloneBoard(board),
     retries: RETRY_LIMIT, scoredEnemies: new Set(),
-    cursor: {x: 1, y: 1}, beam: null, beamTime: 0, explosions: [], transition: 0, shots: 0, rotations: 0,
-    message: 'ALIGN THE MIRRORS', messageTime: 2};
+    cursor: {x: 1, y: 1}, beam: null, beamTime: 0, explosions: [], transition: 0,
+    message: 'ALIGN THE MIRRORS', messageTime: 2, successBreakdown: '', scoreBreakdownOpen: false};
   mode = 'playing';
   overlay.hidden = true;
   solutionPanel.hidden = true;
-  showFeatureBriefing();
+  if (hard) {
+    mode = 'briefing';
+    const briefing = window.PHOTON_STAGE_TEXT.hard;
+    showOverlay(briefing.title, briefing.message, 'BEGIN CHALLENGE');
+    overlayHint.textContent = 'TIMER PAUSED // PRESS START OR ENTER TO BEGIN';
+  } else showFeatureBriefing();
 }
 
 function showSolution() {
   const board = solvedBoard(game.initialBoard);
   const beam = traceBeam(board);
   if (beam.hitTargets.size !== board.targets.length) {
-    mode = 'over';
-    showOverlay('SOLUTION UNAVAILABLE.', `The solution for wave ${game.wave} could not be verified.\nStart a new run to try again.`, 'PLAY AGAIN', game.score);
+    mode = game.isHard ? 'challenge-complete' : 'over';
+    showOverlay('SOLUTION UNAVAILABLE.', `The solution for ${game.isHard ? 'the hard challenge' : `wave ${game.wave}`} could not be verified.`, game.isHard ? 'RETURN TO START' : 'PLAY AGAIN', game.score);
     return;
   }
   game.board = board;
@@ -531,17 +692,40 @@ function showSolution() {
   game.messageTime = 0;
   mode = 'solution';
   overlay.hidden = true;
-  solutionTitle.textContent = `WAVE ${game.wave} // SOLUTION`;
+  solutionTitle.textContent = game.isHard ? 'HARD CHALLENGE // SOLUTION' : `WAVE ${game.wave} // SOLUTION`;
+  document.getElementById('play-again').innerHTML = `${game.isHard ? 'RETURN TO START' : 'PLAY AGAIN'} <span>→</span>`;
   solutionPanel.hidden = false;
+}
+
+function showOpening() {
+  game = null;
+  mode = 'ready';
+  hardSplashTaps = 0;
+  cheatProgress = 0;
+  fullscreenRequestedForRun = false;
+  overlayTitle.innerHTML = openingTitle;
+  overlayMessage.innerHTML = openingMessage;
+  startButton.innerHTML = openingButton;
+  overlayEyebrow.textContent = '';
+  overlayHint.textContent = 'PRESS START OR ENTER TO PLAY';
+  finalScore.hidden = true;
+  solutionPanel.hidden = true;
+  introDemo.removeAttribute('hidden');
+  featureDemo.setAttribute('hidden', '');
+  introDemo.parentElement.classList.remove('briefing-content');
+  introDemo.parentElement.classList.add('intro-content');
+  overlay.hidden = false;
+  lastFrame = performance.now();
 }
 
 function showOverlay(title, message, button, score, briefing = false) {
   introDemo.setAttribute('hidden', '');
   featureDemo.setAttribute('hidden', '');
   introDemo.parentElement.classList.remove('intro-content', 'briefing-content');
+  if (game && game.isHard) introDemo.parentElement.classList.add('intro-content');
   overlayTitle.textContent = title;
   overlayMessage.textContent = message;
-  overlayEyebrow.textContent = briefing ? `✦ WAVE ${String(game.wave).padStart(2, '0')} // NEW FEATURE ✦` : '✦ INSERT YOURSELF INTO THE GAME ✦';
+  overlayEyebrow.textContent = briefing ? `✦ WAVE ${String(game.wave).padStart(2, '0')}${game.wave === 1 ? '' : ' // NEW FEATURE'} ✦` : '';
   overlayHint.textContent = briefing ? 'TIMER PAUSED // PRESS START OR ENTER TO BEGIN' : 'PRESS START OR ENTER TO PLAY';
   startButton.innerHTML = `${button} <span>→</span>`;
   finalScore.hidden = score == null;
@@ -555,10 +739,10 @@ function showFeatureBriefing() {
   mode = 'briefing';
   showOverlay(briefing.title, briefing.message, 'BEGIN WAVE', null, true);
   const demoLabels = {
-    3: 'A prism splits one laser into two beams that hit two targets.',
-    7: 'A laser enters a pink portal from the left and emerges downward from a cyan portal.',
-    11: 'Red and cyan lasers pass through matching filters to matching targets. A cyan laser is blocked by a red filter.',
-    15: 'A blaster rotates inside the grid to aim at a target.'
+    3: 'A prism splits one laser into two beams that destroy two targets.',
+    7: 'A laser enters a pink portal from the left and emerges downward from a cyan portal to destroy a target.',
+    11: 'Red and cyan lasers pass through matching filters to destroy matching targets. A cyan laser is blocked by a red filter.',
+    15: 'A blaster rotates inside the grid and fires at a target, destroying it.'
   };
   if (game.wave === 1) {
     introDemo.removeAttribute('hidden');
@@ -580,19 +764,20 @@ function togglePause() {
 }
 
 function startOrResume() {
-  if (mode === 'paused') togglePause();
+  if (mode === 'challenge-complete' || (mode === 'solution' && game.isHard)) showOpening();
+  else if (mode === 'paused') togglePause();
   else if (mode === 'briefing') {
     mode = 'playing'; overlay.hidden = true;
     lastFrame = performance.now();
   }
   else if (mode === 'retry') {
+    cheatProgress = 0;
     game.retries--;
     game.board = cloneBoard(game.initialBoard);
     game.time = ROUND_TIME; game.energy = 100;
     game.cursor = {x: 1, y: 1};
     game.beam = null; game.beamTime = 0; game.explosions = []; game.transition = 0;
-    game.shots = 0; game.rotations = 0;
-    game.message = `RETRY WAVE ${String(game.wave).padStart(2, '0')}  //  ${game.retries} RETRIES LEFT`;
+    game.message = `RETRY ${game.isHard ? 'HARD CHALLENGE' : `WAVE ${String(game.wave).padStart(2, '0')}`}  //  ${game.retries} RETRIES LEFT`;
     game.messageTime = 2.5;
     mode = 'playing'; overlay.hidden = true;
   }
@@ -618,14 +803,13 @@ function moveCursor(dx, dy) {
 function rotateSelected() {
   if (mode !== 'playing' || game.transition > 0) return;
   const mirror = game.board.mirrors.get(key(game.cursor.x, game.cursor.y));
-  const prism = game.board.prism;
+  const prism = boardPrisms(game.board).find(item => item.x === game.cursor.x && item.y === game.cursor.y);
   const emitter = (game.board.emitters || [game.board.emitter]).find(item =>
     item.rotatable && item.x === game.cursor.x && item.y === game.cursor.y);
   if (mirror) mirror.angle = mirror.angle === 45 ? 135 : 45;
-  else if (prism && prism.x === game.cursor.x && prism.y === game.cursor.y) prism.direction = (prism.direction + 1) % 4;
+  else if (prism) prism.direction = (prism.direction + 1) % 4;
   else if (emitter) emitter.direction = (emitter.direction + 1) % 4;
   else return;
-  game.rotations++;
   playSound('rotate');
 }
 
@@ -635,7 +819,6 @@ function fireLaser() {
     game.message = 'RECHARGING ENERGY'; game.messageTime = .8; return;
   }
   game.energy -= FIRE_COST;
-  game.shots++;
   game.beam = traceBeam(game.board);
   game.beamTime = .42;
   playSound('fire');
@@ -644,7 +827,7 @@ function fireLaser() {
   game.board.enemies = game.board.enemies.filter(enemy => !game.beam.hitEnemies.has(enemy));
   for (const enemy of killedEnemies) {
     if (!game.scoredEnemies.has(enemy.id)) {
-      game.score += 150;
+      game.score += ROBOT_POINTS;
       game.scoredEnemies.add(enemy.id);
     }
   }
@@ -655,7 +838,7 @@ function fireLaser() {
       if (!game.beam.hitTargets.has(key(target.x, target.y))) continue;
       game.explosions = game.explosions.filter(explosion => explosion.x !== target.x || explosion.y !== target.y);
       game.explosions.push({
-        ...target, remaining: .8,
+        ...target, remaining: TARGET_EXPLOSION_DURATION,
         particles: Array.from({length: 24}, (_, i) => ({
           angle: i * Math.PI * 2 / 24 + Math.random() * .2,
           distance: 30 + Math.random() * 55,
@@ -667,20 +850,21 @@ function fireLaser() {
     playSound('boom');
   }
   if (hitCount === game.board.targets.length) {
-    const routeLength = [...game.board.mirrors.values()].filter(m => m.solution).length +
-      (game.board.prism ? game.board.prism.rotationCost : 0) +
-      (game.board.emitters || [game.board.emitter]).reduce((total, emitter) => total + (emitter.rotationCost || 0), 0);
-    const bonus = Math.max(0, 250 - (game.shots - 1) * 50 - Math.max(0, game.rotations - routeLength) * 10);
-    game.score += 500 + game.wave * 100 + bonus;
-    game.time = Math.min(60, game.time + 5);
-    game.transition = .8;
-    game.message = `${hitCount > 1 ? 'BOTH TARGETS' : 'TARGET'} LOCKED  +${500 + game.wave * 100 + bonus}`;
-    game.messageTime = .8;
+    const targetPoints = hitCount * TARGET_POINTS;
+    const timeIntervals = Math.floor(game.time / TIME_BONUS_INTERVAL);
+    const timePoints = timeIntervals * TIME_BONUS_POINTS;
+    const robotPoints = game.scoredEnemies.size * ROBOT_POINTS;
+    const wavePoints = targetPoints + timePoints + robotPoints;
+    const successTitle = `${hitCount > 2 ? 'ALL TARGETS' : hitCount === 2 ? 'BOTH TARGETS' : 'TARGET'} DESTROYED!`;
+    game.score += targetPoints + timePoints;
+    game.successBreakdown = `TARGETS (${hitCount} x ${TARGET_POINTS}) +${targetPoints}\nTIME BONUS (${timeIntervals} x ${TIME_BONUS_INTERVAL}s) +${timePoints}\nROBOTS (${game.scoredEnemies.size} x ${ROBOT_POINTS}) +${robotPoints}\nWAVE TOTAL +${wavePoints}`;
+    game.scoreBreakdownOpen = false;
+    game.transition = TARGET_EXPLOSION_DURATION + SUCCESS_MESSAGE_DURATION;
+    game.message = `${successTitle}  +${wavePoints}`;
+    game.messageTime = game.transition;
   } else if (hitCount) {
-    game.message = game.board.targets.length === 2
-      ? PARTIAL_TARGET_MESSAGE
-      : `${hitCount} / ${game.board.targets.length} TARGETS  //  HIT BOTH IN ONE SHOT`;
-    game.messageTime = game.board.targets.length === 2 ? 3.5 : 2;
+    game.message = game.board.targets.length === 2 ? PARTIAL_TARGET_MESSAGE : PARTIAL_MANY_TARGETS_MESSAGE;
+    game.messageTime = 3.5;
   } else if (game.beam.loop) {
     game.message = 'REFLECTION LOOP'; game.messageTime = 1;
   }
@@ -688,11 +872,14 @@ function fireLaser() {
 
 function nextWave() {
   game.wave++;
-  game.board = generateWave(game.wave);
+  game.time = ROUND_TIME;
+  cheatProgress = 0;
+  game.board = generateWave(game.wave, game.initialBoard);
   game.initialBoard = cloneBoard(game.board);
   game.retries = RETRY_LIMIT; game.scoredEnemies.clear();
-  game.shots = 0; game.rotations = 0;
   game.beam = null; game.beamTime = 0; game.explosions = [];
+  game.successBreakdown = '';
+  game.scoreBreakdownOpen = false;
   game.message = game.wave === 15 ? 'ROTATE BLASTERS  //  AIM THE LASERS' : game.board.emitters.length > 1 ? 'DUAL LASERS  //  MATCH BOTH TARGET COLORS' : game.board.portal ? 'PORTAL WAVE  //  PINK IN, CYAN OUT' : game.board.prism ? 'PRISM ARROW = SPLIT DIRECTION  //  HIT BOTH' : `WAVE ${String(game.wave).padStart(2, '0')}  //  INCOMING`;
   game.messageTime = 2.5;
   playSound('wave');
@@ -702,10 +889,10 @@ function nextWave() {
 function updateEnemies(dt) {
   const board = game.board;
   const interval = Math.max(.22, .72 - game.wave * .025);
-  const portalCells = board.portal ? [board.portal.entry, board.portal.exit].map(endpoint => {
+  const portalCells = boardPortals(board).flatMap(portal => [portal.entry, portal.exit]).map(endpoint => {
     const outside = portalOutside(endpoint);
     return key(outside.x + outside.dx, outside.y + outside.dy);
-  }) : [];
+  });
   for (const enemy of board.enemies) {
     enemy.clock += dt;
     if (enemy.clock < interval) continue;
@@ -715,7 +902,7 @@ function updateEnemies(dt) {
       const [dx, dy] = DIRS[direction], x = enemy.x + dx, y = enemy.y + dy;
       if (!inBounds(x, y) || board.walls.has(key(x, y)) || board.mirrors.has(key(x, y)) ||
           (board.emitters || [board.emitter]).some(emitter => x === emitter.x && y === emitter.y) ||
-          (board.prism && x === board.prism.x && y === board.prism.y) ||
+          boardPrisms(board).some(prism => x === prism.x && y === prism.y) ||
           portalCells.includes(key(x, y)) ||
           (board.filters && board.filters.has(key(x, y))) ||
           board.targets.some(target => target.x === x && target.y === y) ||
@@ -725,27 +912,45 @@ function updateEnemies(dt) {
   }
 }
 
+function finishSuccessTransition() {
+  game.transition = 0;
+  game.messageTime = 0;
+  game.scoreBreakdownOpen = false;
+  if (game.isHard) {
+    mode = 'challenge-complete';
+    showOverlay('CHALLENGE COMPLETE.', 'Every target destroyed. Well done!', 'RETURN TO START', game.score);
+    overlayHint.textContent = 'PRESS RETURN OR ENTER TO CONTINUE';
+  } else nextWave();
+}
+
+function successMessageVisible() {
+  return mode === 'playing' && game && game.transition > 0 &&
+    game.transition <= SUCCESS_MESSAGE_DURATION && !targetSuccess.hidden;
+}
+
 function update(dt) {
   if (mode !== 'playing') return;
-  game.time = Math.max(0, game.time - dt);
-  game.energy = Math.min(100, game.energy + 12 * dt);
+  const holdBreakdown = game.scoreBreakdownOpen && game.transition > 0;
+  const timedDt = game.transition > 0 ? 0 : dt;
+  game.time = Math.max(0, game.time - timedDt);
+  game.energy = Math.min(100, game.energy + 12 * timedDt);
   game.beamTime = Math.max(0, game.beamTime - dt);
-  game.messageTime = Math.max(0, game.messageTime - dt);
+  game.messageTime = Math.max(0, game.messageTime - (holdBreakdown ? 0 : dt));
   for (const explosion of game.explosions) explosion.remaining -= dt;
   game.explosions = game.explosions.filter(explosion => explosion.remaining > 0);
   if (game.time <= 0) {
     playSound('over');
     if (game.retries > 0) {
       mode = 'retry';
-      showOverlay('TIME EXPIRED.', `Wave ${game.wave} // ${game.retries} ${game.retries === 1 ? 'retry' : 'retries'} remaining.\nScore kept; drone bonuses once per wave.`, 'RETRY WAVE');
+      showOverlay('TIME EXPIRED.', `${game.isHard ? 'Hard challenge' : `Wave ${game.wave}`} // ${game.retries} ${game.retries === 1 ? 'retry' : 'retries'} remaining.\nScore kept; robot bonuses once per wave.`, 'RETRY WAVE');
     } else {
       showSolution();
     }
     return;
   }
   if (game.transition > 0) {
-    game.transition -= dt;
-    if (game.transition <= 0) { game.transition = 0; nextWave(); }
+    if (!holdBreakdown) game.transition -= dt;
+    if (game.transition <= 0) finishSuccessTransition();
   } else updateEnemies(dt);
 }
 
@@ -804,7 +1009,7 @@ function drawFilter(position, color) {
   ctx.restore();
 }
 
-function drawDrone(enemy, now) {
+function drawRobot(enemy, now) {
   const [x, y] = center(enemy.x, enemy.y);
   ctx.save();
   ctx.translate(x, y + Math.sin(now / 330 + enemy.id) * .8);
@@ -842,7 +1047,7 @@ function drawDrone(enemy, now) {
   ctx.restore();
 }
 
-function drawPortal(endpoint, label, now) {
+function drawPortal(endpoint, label, now, pairNumber = 0) {
   const outside = portalOutside(endpoint);
   const x = LEFT + (outside.x + .5 + outside.dx * .5) * CELL;
   const y = TOP + (outside.y + .5 + outside.dy * .5) * CELL;
@@ -857,6 +1062,14 @@ function drawPortal(endpoint, label, now) {
   ctx.globalAlpha = 1; ctx.strokeStyle = '#f6ffff'; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.ellipse(0, 0, 2, 12, 0, 0, Math.PI * 2); ctx.stroke();
   ctx.restore();
+  if (pairNumber) {
+    const px = x + outside.dx * 18 - outside.dy * 15;
+    const py = y + outside.dy * 18 + outside.dx * 15;
+    ctx.save();
+    ctx.fillStyle = '#071323'; ctx.fillRect(px - 7, py - 8, 14, 16);
+    text(String(pairNumber), px, py, 12, '#ffffff', 'center', 'bold');
+    ctx.restore();
+  }
   const direction = label === 'IN' ? -1 : 1;
   ctx.save();
   ctx.translate(x + outside.dx * 21, y + outside.dy * 21);
@@ -875,7 +1088,7 @@ function drawHud() {
   text('SCORE', 27, 16, 9, '#6d8b9e', 'left', 'bold');
   text(String(score).padStart(6, '0'), 27, 39, 21, '#eafcff', 'left', 'bold');
   text('WAVE', 195, 16, 9, '#6d8b9e', 'left', 'bold');
-  text(String(wave).padStart(2, '0'), 195, 39, 21, '#70e9fa', 'left', 'bold');
+  text(game && game.isHard ? 'HARD' : String(wave).padStart(2, '0'), 195, 39, game && game.isHard ? 13 : 21, '#70e9fa', 'left', 'bold');
   text('RETRIES', 244, 16, 9, '#6d8b9e', 'left', 'bold');
   text(String(game ? game.retries : RETRY_LIMIT), 244, 39, 21, '#ffb673', 'left', 'bold');
   text('TIME LEFT', 305, 16, 9, '#6d8b9e', 'left', 'bold');
@@ -893,32 +1106,43 @@ function boardMessage() {
   if (mode === 'solution' || (mode === 'instructions' && modeBeforeInstructions === 'solution')) {
     return 'SOLUTION // FOLLOW THE LIT BEAMS TO THE TARGETS';
   }
-  if (game.messageTime > 0) return game.message;
+  if (game.messageTime > 0 && game.transition <= SUCCESS_MESSAGE_DURATION) return game.message;
   const {board, cursor} = game;
-  const selectedPrism = board.prism && board.prism.x === cursor.x && board.prism.y === cursor.y;
+  const selectedPrism = boardPrisms(board).some(prism => prism.x === cursor.x && prism.y === cursor.y);
   const selectedEmitter = board.emitters.find(emitter =>
     emitter.rotatable && emitter.x === cursor.x && emitter.y === cursor.y);
   if (selectedPrism) return 'PRISM ARROW = SPLIT DIRECTION  //  SPACE TO ROTATE';
   if (selectedEmitter) return 'BLASTER SELECTED  //  SPACE TO AIM';
-  if (board.emitters.length > 1) return 'DUAL LASERS  //  MATCH GLASS & TARGET COLORS';
-  if (board.portal) return 'PORTAL: PINK IN  //  CYAN OUT  //  HIT TARGET';
-  if (board.prism) return 'ROTATE PRISM & MIRRORS  //  HIT BOTH IN ONE SHOT';
+  if (board.emitters.length > 1) return `${game.isHard ? 'MULTIPLE' : 'DUAL'} LASERS  //  MATCH GLASS & TARGET COLORS`;
+  if (boardPortals(board).length) return 'PORTAL: PINK IN  //  CYAN OUT  //  HIT TARGET';
+  if (boardPrisms(board).length) return 'ROTATE PRISM & MIRRORS  //  HIT BOTH IN ONE SHOT';
   if (board.mirrors.has(key(cursor.x, cursor.y))) return 'MIRROR SELECTED  //  SPACE TO ROTATE';
   return 'SELECT A MIRROR  //  FIRE WHEN READY';
 }
 
 function updateLandscapeHud() {
   const message = boardMessage();
-  if (gameStatus.textContent !== message) gameStatus.textContent = message;
-  const showTargetWarning = message === PARTIAL_TARGET_MESSAGE;
+  const showTargetWarning = message === PARTIAL_TARGET_MESSAGE || message === PARTIAL_MANY_TARGETS_MESSAGE;
   if (showTargetWarning && targetWarning.textContent !== message) targetWarning.textContent = message;
   targetWarning.hidden = !showTargetWarning;
+  const showTargetSuccess = mode === 'playing' && game && game.transition > 0 &&
+    game.transition <= SUCCESS_MESSAGE_DURATION;
+  const showBreakdown = showTargetSuccess && game.scoreBreakdownOpen;
+  const statusMessage = showBreakdown ? `${message}\n${game.successBreakdown}`
+    : showTargetSuccess ? `${message}\nTap or click to continue, or select info for the score breakdown.` : message;
+  if (gameStatus.textContent !== statusMessage) gameStatus.textContent = statusMessage;
+  if (showTargetSuccess && targetSuccessTitle.textContent !== message) targetSuccessTitle.textContent = message;
+  if (showBreakdown && scoreBreakdown.textContent !== game.successBreakdown) scoreBreakdown.textContent = game.successBreakdown;
+  scoreBreakdown.hidden = !showBreakdown;
+  const expanded = String(Boolean(showBreakdown));
+  if (scoreInfo.getAttribute('aria-expanded') !== expanded) scoreInfo.setAttribute('aria-expanded', expanded);
+  targetSuccess.hidden = !showTargetSuccess;
   if (!landscapeLayout.matches) return;
   const score = game ? game.score : 0, wave = game ? game.wave : 1;
   const time = game ? game.time : ROUND_TIME, energy = game ? game.energy : 100;
   const values = [
     [landscapeScore, String(score).padStart(6, '0')],
-    [landscapeWave, String(wave).padStart(2, '0')],
+    [landscapeWave, game && game.isHard ? 'HARD' : String(wave).padStart(2, '0')],
     [landscapeRetries, String(game ? game.retries : RETRY_LIMIT)],
     [landscapeTime, `${Math.ceil(time)}s`],
     [landscapeEnergy, `${Math.floor(energy)}%`],
@@ -965,12 +1189,12 @@ function drawBoard(now) {
     const [ex, ey] = center(emitter.x, emitter.y);
     drawEmitter(ex, ey, now, emitter.color, emitter.direction);
   }
-  if (board.prism) {
-    const [x, y] = center(board.prism.x, board.prism.y);
+  for (const prism of boardPrisms(board)) {
+    const [x, y] = center(prism.x, prism.y);
     glow('#cf75ff', 18); ctx.fillStyle = '#48245f'; ctx.strokeStyle = '#e9b5ff'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(x, y - 18); ctx.lineTo(x + 18, y); ctx.lineTo(x, y + 18); ctx.lineTo(x - 18, y); ctx.closePath();
     ctx.fill(); ctx.stroke(); clearGlow();
-    const [dx, dy] = DIRS[board.prism.direction];
+    const [dx, dy] = DIRS[prism.direction];
     ctx.strokeStyle = '#fff2ff'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(x - dx * 8, y - dy * 8); ctx.lineTo(x + dx * 10, y + dy * 10);
     ctx.moveTo(x + dx * 5 - dy * 4, y + dy * 5 + dx * 4);
@@ -989,11 +1213,13 @@ function drawBoard(now) {
     else { ctx.fillStyle = '#ffdb83'; ctx.beginPath(); ctx.arc(tx, ty, 2, 0, Math.PI * 2); ctx.fill(); }
     ctx.lineWidth = 1;
   }
-  for (const enemy of board.enemies) drawDrone(enemy, now);
-  if (board.portal) {
-    drawPortal(board.portal.entry, 'IN', now);
-    drawPortal(board.portal.exit, 'OUT', now);
-  }
+  for (const enemy of board.enemies) drawRobot(enemy, now);
+  const portals = boardPortals(board);
+  portals.forEach((portal, index) => {
+    const pair = portals.length > 1 ? index + 1 : 0;
+    drawPortal(portal.entry, 'IN', now, pair);
+    drawPortal(portal.exit, 'OUT', now, pair);
+  });
   if (game.beam && game.beamTime > 0) {
     for (const path of game.beam.paths) {
       ctx.beginPath();
@@ -1004,17 +1230,18 @@ function drawBoard(now) {
       const cyan = path.color === 'cyan';
       ctx.lineJoin = 'round'; ctx.lineCap = 'round';
       ctx.globalAlpha = Math.min(1, game.beamTime * 6);
-      ctx.setLineDash(cyan ? [10, 7] : []);
       glow(cyan ? '#12cfff' : '#ff302f', 18 + Math.sin(now / 40) * 5);
-      ctx.strokeStyle = cyan ? '#45e4ff' : '#ff4845'; ctx.lineWidth = 7 + Math.sin(now / 45); ctx.stroke();
-      glow(cyan ? '#a1f5ff' : '#ffaaa3', 10); ctx.strokeStyle = '#fffaff'; ctx.lineWidth = 2.5; ctx.stroke();
-      ctx.setLineDash([]);
+      ctx.strokeStyle = cyan ? '#45e4ff' : '#ff4845'; ctx.lineWidth = (cyan ? 10 : 7) + Math.sin(now / 45); ctx.stroke();
+      glow(cyan ? '#a1f5ff' : '#ffaaa3', 10); ctx.strokeStyle = '#fffaff'; ctx.lineWidth = cyan ? 5 : 2.5; ctx.stroke();
+      if (cyan) {
+        clearGlow(); ctx.strokeStyle = '#168aa0'; ctx.lineWidth = 1.5; ctx.stroke();
+      }
     }
     clearGlow(); ctx.globalAlpha = 1; ctx.lineWidth = 1; ctx.lineCap = 'butt';
   }
   for (const explosion of game.explosions) {
     const [tx, ty] = center(explosion.x, explosion.y);
-    const progress = 1 - explosion.remaining / .8;
+    const progress = 1 - explosion.remaining / TARGET_EXPLOSION_DURATION;
     ctx.globalAlpha = 1 - progress;
     glow('#ff8c43', 20); ctx.strokeStyle = '#ffd26b'; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.arc(tx, ty, 8 + progress * 60, 0, Math.PI * 2); ctx.stroke();
@@ -1036,7 +1263,7 @@ function drawBoard(now) {
   }
   const sx = LEFT + game.cursor.x * CELL, sy = TOP + game.cursor.y * CELL;
   const selectedMirror = board.mirrors.has(key(game.cursor.x, game.cursor.y));
-  const selectedPrism = board.prism && board.prism.x === game.cursor.x && board.prism.y === game.cursor.y;
+  const selectedPrism = boardPrisms(board).some(prism => prism.x === game.cursor.x && prism.y === game.cursor.y);
   const selectedEmitter = (board.emitters || [board.emitter]).find(emitter =>
     emitter.rotatable && emitter.x === game.cursor.x && emitter.y === game.cursor.y);
   const color = selectedPrism ? '#e9b5ff' : selectedEmitter ? '#ffda79' : selectedMirror ? '#8df4ff' : '#57849a';
@@ -1047,8 +1274,7 @@ function drawBoard(now) {
   }
   clearGlow(); ctx.lineWidth = 1;
   const message = boardMessage();
-  if (message !== PARTIAL_TARGET_MESSAGE) text(message, 54, 511, 9, '#83aabc');
-  text('TARGET +5 SEC', 666, 511, 9, '#e9c271', 'right');
+  if (message !== PARTIAL_TARGET_MESSAGE && message !== PARTIAL_MANY_TARGETS_MESSAGE) text(message, 54, 511, 9, '#83aabc');
 }
 
 function pollGamepad(now) {
@@ -1089,6 +1315,13 @@ function frame(now) {
 document.addEventListener('pointerdown', unlockAudio, true);
 document.addEventListener('touchend', unlockAudio, true);
 document.addEventListener('keydown', unlockAudio, true);
+document.addEventListener('click', event => {
+  if (!successMessageVisible() || scoreInfo.contains(event.target)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  finishSuccessTransition();
+  updateLandscapeHud();
+}, true);
 document.addEventListener('keydown', event => {
   const k = event.key.toLowerCase();
   if (instructionsDialog.open) {
@@ -1096,7 +1329,18 @@ document.addEventListener('keydown', event => {
     return;
   }
   if (mode === 'instructions') return;
-  if (event.target === helpButton && (k === ' ' || k === 'enter')) return;
+  if ((k === ' ' || k === 'enter') && event.target !== scoreInfo && successMessageVisible()) {
+    event.preventDefault();
+    finishSuccessTransition();
+    updateLandscapeHud();
+    return;
+  }
+  if (mode === 'ready' && event.target === introDemo && k === ' ') {
+    event.preventDefault();
+    if (!event.repeat) registerHardSplashTap();
+    return;
+  }
+  if ((event.target === helpButton || event.target === scoreInfo) && (k === ' ' || k === 'enter')) return;
   if (k === 'h') { event.preventDefault(); if (!event.repeat) openInstructions(); return; }
   if (['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d',' ','enter','p','r','escape'].includes(k)) event.preventDefault();
   if (event.repeat && !['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d'].includes(k)) return;
@@ -1107,7 +1351,7 @@ document.addEventListener('keydown', event => {
   else if (k === ' ') rotateSelected();
   else if (k === 'enter') { if (mode === 'playing') fireLaser(); else startOrResume(); }
   else if (k === 'p' || k === 'escape') togglePause();
-  else if (k === 'r') newGame();
+  else if (k === 'r') newGame(Boolean(game && game.isHard));
 });
 
 function openInstructions() {
@@ -1128,13 +1372,49 @@ instructionsDialog.addEventListener('close', () => {
   lastFrame = performance.now();
   canvas.focus({preventScroll: true});
 });
-document.getElementById('rotate').addEventListener('click', () => rotateSelected());
-document.getElementById('fire').addEventListener('click', () => { if (mode === 'playing') fireLaser(); else startOrResume(); });
+function actionButtonPressed(action) {
+  if (mode !== 'playing') {
+    if (action === 'fire') startOrResume();
+    return;
+  }
+  if (game.isHard) {
+    if (action === 'fire') fireLaser();
+    else rotateSelected();
+    return;
+  }
+  const sequence = ['fire', 'rotate', 'fire', 'rotate'];
+  cheatProgress = action === sequence[cheatProgress] ? cheatProgress + 1 : action === 'fire' ? 1 : 0;
+  if (cheatProgress === sequence.length) {
+    game.wave = 9;
+    game.transition = 0;
+    nextWave();
+    return;
+  }
+  if (action === 'fire') fireLaser();
+  else rotateSelected();
+}
+
+document.getElementById('rotate').addEventListener('click', () => actionButtonPressed('rotate'));
+document.getElementById('fire').addEventListener('click', () => actionButtonPressed('fire'));
+scoreInfo.addEventListener('click', () => {
+  if (mode !== 'playing' || !game || game.transition <= 0 || game.transition > SUCCESS_MESSAGE_DURATION) return;
+  game.scoreBreakdownOpen = !game.scoreBreakdownOpen;
+  updateLandscapeHud();
+});
 startButton.addEventListener('click', () => {
   if (mode === 'ready' || (mode === 'briefing' && game.wave === 1)) requestPhoneFullscreen();
   startOrResume();
 });
+function registerHardSplashTap() {
+  if (mode !== 'ready') return;
+  hardSplashTaps++;
+  if (hardSplashTaps === 6) newGame(true);
+}
+overlay.addEventListener('click', event => {
+  if (!event.target.closest('button')) registerHardSplashTap();
+});
 document.getElementById('play-again').addEventListener('click', () => {
+  if (game && game.isHard) { showOpening(); return; }
   fullscreenRequestedForRun = false;
   requestPhoneFullscreen();
   newGame();

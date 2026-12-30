@@ -26,7 +26,7 @@
       <div class="hud-row"><span>TIME</span><strong id="landscape-time">45s</strong></div>
       <div class="hud-row"><span>ENERGY</span><strong id="landscape-energy">100%</strong></div>
       <progress id="landscape-energy-bar" max="100" value="100" aria-label="Laser energy"></progress>
-      <div class="hud-note">SHOT -25%<br>TARGET +5 SEC</div>
+      <div class="hud-note">SHOT -25%<br>45 SEC PER WAVE</div>
     </aside>
     <div id="landscape-message" class="hud-message"></div>
 
@@ -36,18 +36,38 @@
         <canvas id="game" width="720" height="540" tabindex="-1" aria-label="Game board. Use arrow keys or WASD to move, space to rotate a mirror, prism, or later-wave blaster, and enter to fire."></canvas>
         <p id="game-status" class="visually-hidden" aria-live="polite" aria-atomic="true"></p>
         <p id="target-warning" class="target-warning" aria-hidden="true" hidden></p>
+        <div id="target-success" class="target-success" hidden>
+          <div class="success-heading">
+            <span id="target-success-title"></span>
+            <button id="score-info" class="score-info" type="button" aria-label="Wave score breakdown" aria-expanded="false" aria-controls="score-breakdown">i</button>
+          </div>
+          <div class="success-hint" aria-hidden="true">TAP OR CLICK TO CONTINUE</div>
+          <div id="score-breakdown" class="score-breakdown" hidden></div>
+        </div>
         <div id="overlay" class="overlay">
           <div class="overlay-content intro-content">
-            <svg id="intro-demo" class="intro-demo" viewBox="0 0 210 78" role="img" aria-label="A red blaster fires a laser that reflects off a mirror and hits a target.">
-              <rect x="147" y="45" width="26" height="26" rx="3" fill="#102c41" stroke="#2c6177"/>
-              <path class="demo-beam demo-beam-glow" d="M37 58 H160 V18"/>
-              <path class="demo-beam demo-beam-core" d="M37 58 H160 V18"/>
-              <rect x="10" y="46" width="21" height="24" rx="5" fill="#451b20" stroke="#ff7168" stroke-width="2"/>
-              <rect x="27" y="51" width="12" height="14" rx="2" fill="#c54946" stroke="#ff8b7e" stroke-width="2"/>
-              <circle cx="19" cy="58" r="4" fill="#ff9b91"/>
-              <path d="M151 67 L169 49" stroke="#8aeeff" stroke-width="4" stroke-linecap="round"/>
-              <circle cx="160" cy="16" r="11" fill="#2a2111" stroke="#ffd36e" stroke-width="3"/>
-              <circle cx="160" cy="16" r="5" fill="#ffdb83"/>
+            <svg id="intro-demo" class="intro-demo" viewBox="0 0 210 110" role="img" tabindex="0" aria-label="A blaster fires at a mirror and destroys a target. The mirror rotates and redirects the laser away from the target. On the opening screen, press space six times for a hard challenge.">
+              <rect x="147" y="42" width="26" height="26" rx="3" fill="#102c41" stroke="#2c6177"/>
+              <path class="demo-beam demo-beam-glow intro-beam intro-incoming" pathLength="100" d="M37 55 H160"/>
+              <path class="demo-beam demo-beam-core intro-beam intro-incoming" pathLength="100" d="M37 55 H160"/>
+              <path class="demo-beam demo-beam-glow intro-beam intro-reflect-up" pathLength="100" d="M160 55 V18"/>
+              <path class="demo-beam demo-beam-core intro-beam intro-reflect-up" pathLength="100" d="M160 55 V18"/>
+              <path class="demo-beam demo-beam-glow intro-beam intro-reflect-down" pathLength="100" d="M160 55 V95"/>
+              <path class="demo-beam demo-beam-core intro-beam intro-reflect-down" pathLength="100" d="M160 55 V95"/>
+              <rect x="10" y="43" width="21" height="24" rx="5" fill="#451b20" stroke="#ff7168" stroke-width="2"/>
+              <rect x="27" y="48" width="12" height="14" rx="2" fill="#c54946" stroke="#ff8b7e" stroke-width="2"/>
+              <circle cx="19" cy="55" r="4" fill="#ff9b91"/>
+              <path class="intro-mirror-turn" d="M151 64 L169 46" stroke="#8aeeff" stroke-width="4" stroke-linecap="round"/>
+              <g transform="translate(160 16)">
+                <g class="demo-target intro-target-hit">
+                  <circle r="11" fill="#2a2111" stroke="#ffd36e" stroke-width="3"/>
+                  <circle r="5" fill="#ffdb83"/>
+                </g>
+                <g class="demo-explosion intro-target-hit">
+                  <circle r="12" fill="none" stroke="#ffcf62" stroke-width="2"/>
+                  <path d="M0 -17 L2 -6 L10 -10 L6 -2 L17 0 L6 2 L10 10 L2 6 L0 17 L-2 6 L-10 10 L-6 2 L-17 0 L-6 -2 L-10 -10 L-2 -6 Z" fill="#ff864f" stroke="#fff4be" stroke-width="1"/>
+                </g>
+              </g>
             </svg>
             <svg id="feature-demo" class="feature-demo" viewBox="0 0 210 84" role="img" hidden>
               <defs>
@@ -65,6 +85,10 @@
                   <circle r="9" fill="#2a2111" stroke="#ffd36e" stroke-width="3"/>
                   <circle r="3" fill="#ffdb83"/>
                 </g>
+                <g id="demo-target-explosion">
+                  <circle r="12" fill="none" stroke="#ffcf62" stroke-width="2"/>
+                  <path d="M0 -17 L2 -6 L10 -10 L6 -2 L17 0 L6 2 L10 10 L2 6 L0 17 L-2 6 L-10 10 L-6 2 L-17 0 L-6 -2 L-10 -10 L-2 -6 Z" fill="#ff864f" stroke="#fff4be" stroke-width="1"/>
+                </g>
               </defs>
               <g data-demo="3">
                 <path class="demo-beam demo-beam-glow" pathLength="100" d="M36 38 H182"/>
@@ -74,8 +98,14 @@
                 <use href="#demo-red-emitter" x="22" y="38"/>
                 <path d="M96 24 L110 38 L96 52 L82 38 Z" fill="#48245f" stroke="#e9b5ff" stroke-width="2"/>
                 <path d="M96 31 V44 M92 40 L96 44 L100 40" fill="none" stroke="#fff2ff" stroke-width="2"/>
-                <use href="#demo-gold-target" x="184" y="38"/>
-                <use href="#demo-gold-target" x="96" y="70"/>
+                <g transform="translate(184 38)">
+                  <use class="demo-target demo-hit-main" href="#demo-gold-target"/>
+                  <g class="demo-explosion demo-hit-main"><use href="#demo-target-explosion"/></g>
+                </g>
+                <g transform="translate(96 70)">
+                  <use class="demo-target demo-hit-branch" href="#demo-gold-target"/>
+                  <g class="demo-explosion demo-hit-branch"><use href="#demo-target-explosion"/></g>
+                </g>
               </g>
               <g data-demo="7">
                 <rect x="6" y="9" width="80" height="66" fill="#091929" stroke="#29465b"/>
@@ -91,7 +121,10 @@
                 <ellipse cx="160" cy="9" rx="15" ry="5" fill="#69f5ff33" stroke="#69f5ff" stroke-width="3"/>
                 <path d="M70 33 H78 M75 30 L78 33 L75 36" fill="none" stroke="#ff70b6" stroke-width="2"/>
                 <path d="M176 17 V25 M173 22 L176 25 L179 22" fill="none" stroke="#69f5ff" stroke-width="2"/>
-                <use href="#demo-gold-target" x="160" y="64"/>
+                <g transform="translate(160 64)">
+                  <use class="demo-target demo-hit-portal" href="#demo-gold-target"/>
+                  <g class="demo-explosion demo-hit-portal"><use href="#demo-target-explosion"/></g>
+                </g>
               </g>
               <g data-demo="11">
                 <path class="demo-beam demo-beam-glow" pathLength="100" d="M36 14 H180"/>
@@ -107,10 +140,20 @@
                 <text x="101" y="19" text-anchor="middle" fill="#fff" font-size="14" font-weight="bold">R</text>
                 <text x="101" y="47" text-anchor="middle" fill="#fff" font-size="14" font-weight="bold">C</text>
                 <text x="101" y="75" text-anchor="middle" fill="#fff" font-size="14" font-weight="bold">R</text>
-                <circle cx="182" cy="14" r="9" fill="#2a171b" stroke="#ff625f" stroke-width="3"/>
-                <text x="182" y="18" text-anchor="middle" fill="#fff" font-size="10" font-weight="bold">R</text>
-                <circle cx="182" cy="42" r="9" fill="#102b37" stroke="#55e6ff" stroke-width="3"/>
-                <text x="182" y="46" text-anchor="middle" fill="#fff" font-size="10" font-weight="bold">C</text>
+                <g transform="translate(182 14)">
+                  <g class="demo-target demo-hit-main">
+                    <circle r="9" fill="#2a171b" stroke="#ff625f" stroke-width="3"/>
+                    <text y="4" text-anchor="middle" fill="#fff" font-size="10" font-weight="bold">R</text>
+                  </g>
+                  <g class="demo-explosion demo-hit-main"><use href="#demo-target-explosion"/></g>
+                </g>
+                <g transform="translate(182 42)">
+                  <g class="demo-target demo-hit-main">
+                    <circle r="9" fill="#102b37" stroke="#55e6ff" stroke-width="3"/>
+                    <text y="4" text-anchor="middle" fill="#fff" font-size="10" font-weight="bold">C</text>
+                  </g>
+                  <g class="demo-explosion demo-hit-main"><use href="#demo-target-explosion"/></g>
+                </g>
                 <text x="145" y="74" text-anchor="middle" fill="#e5f7ff" font-size="10" font-weight="bold">BLOCKED</text>
               </g>
               <g data-demo="15">
@@ -118,10 +161,13 @@
                 <path class="demo-beam demo-beam-glow demo-aim-beam" pathLength="100" d="M95 42 H180"/>
                 <path class="demo-beam demo-beam-core demo-aim-beam" pathLength="100" d="M95 42 H180"/>
                 <g class="demo-turn"><use href="#demo-red-emitter" x="81" y="42"/></g>
-                <use href="#demo-gold-target" x="182" y="42"/>
+                <g transform="translate(182 42)">
+                  <use class="demo-target demo-hit-aim" href="#demo-gold-target"/>
+                  <g class="demo-explosion demo-hit-aim"><use href="#demo-target-explosion"/></g>
+                </g>
               </g>
             </svg>
-            <div id="overlay-eyebrow" class="eyebrow"><span>✦</span> INSERT YOURSELF INTO THE GAME <span>✦</span></div>
+            <div id="overlay-eyebrow" class="eyebrow"></div>
             <h2 id="overlay-title">Blaster Beam <em>Bender</em></h2>
             <p id="overlay-message">Rotate mirrors and prisms. Find the targets.<br>Three retries per wave. Score carries over.</p>
             <div id="final-score" class="final-score" hidden></div>
@@ -155,13 +201,14 @@
       <button id="close-instructions" class="icon-button" aria-label="Close instructions" autofocus>✕</button>
     </div>
     <div class="guide-grid">
-      <section><h3>01 // THE MISSION</h3><p>Guide the red blaster's laser into the gold target. Select blue mirrors and rotate them between / and \ to redirect the beam. Walls stop the laser; violet drones earn bonus points when hit.</p></section>
+      <section><h3>01 // THE MISSION</h3><p>Guide the red blaster's laser into the gold target. Select blue mirrors and rotate them between / and \ to redirect the beam. Walls stop the laser; violet robots earn bonus points when hit.</p></section>
       <section><h3>02 // PRISM WAVES</h3><p>Every third wave has a purple prism. Rotate it through four positions: its arrow points the split beam, while the original beam continues straight. Hit all targets in the same shot. If the arrow points straight ahead, the beams overlap.</p></section>
       <section><h3>03 // PORTALS</h3><p>Starting at wave 7, aim a beam out through the pink entry portal. It re-enters through the cyan exit portal, which can be on any side of the grid. Arrows show the direction the beam travels. Other edges stop the beam. Portals preserve its color.</p></section>
-      <section><h3>04 // DUAL LASERS & GLASS</h3><p>From wave 11, the red and cyan lasers fire together. Each beam has two routes: choose the lane with matching glass. Red glass marked R only lets red through; cyan glass marked C only lets cyan through. Hit both matching targets in the same shot. Prisms preserve the beam's color. From wave 15, blasters can appear inside the grid: select and rotate them through four directions to aim. The red laser is solid and the cyan laser is dashed to help tell them apart.</p></section>
-      <section><h3>05 // TIME & ENERGY</h3><p>Start with 45 seconds. New features have a briefing before the timer runs; press Start or Enter to begin. Clearing a wave adds 5 seconds, up to 60. Each shot costs 25% energy, even with two lasers; energy recharges automatically. Efficient solutions earn more points.</p></section>
-      <section><h3>06 // RETRIES</h3><p>When time expires, retry the same wave up to three times. Each retry restores the board, energy and 45-second timer. Your score carries over; each drone awards points once per wave. Retries refresh on the next wave. After the last attempt, the solved board and beam paths are shown before you start a new run.</p></section>
-      <section class="guide-controls"><h3>07 // CONTROLS</h3>
+      <section><h3>04 // LASERS & GLASS</h3><p>From wave 11, and in the hard challenge, red and cyan lasers fire together. Choose routes with matching glass: red glass marked R only lets red through; cyan glass marked C only lets cyan through. Hit all matching targets in the same shot. Prisms preserve the beam's color. From wave 15, and in the hard challenge, blasters can appear inside the grid: select and rotate them through four directions to aim. The cyan laser is wider and has a double-lined core to help tell the beams apart.</p></section>
+      <section><h3>05 // TIME & ENERGY</h3><p>Each wave starts with 45 seconds. New features have a briefing before the timer runs; press Start or Enter to begin. Each shot costs 25% energy, even with two lasers; energy recharges automatically.</p></section>
+      <section><h3>06 // SCORING</h3><p>Clearing a wave earns 100 points per target and a time bonus of 50 points for each complete 5 seconds remaining. For example, 17 seconds earns a 150-point time bonus. Each robot hit earns 25 points immediately, once per robot per wave, including retries. During the success message, tap anywhere to continue immediately, or tap the info button to see the score breakdown. Close the breakdown to resume the countdown, or tap elsewhere to continue.</p></section>
+      <section><h3>07 // RETRIES</h3><p>When time expires, retry the same wave up to three times. Each retry restores the board, energy and 45-second timer. Your score carries over; each robot awards points once per wave. Retries refresh on the next wave. After the last attempt, the solved board and beam paths are shown before you start a new run.</p></section>
+      <section class="guide-controls"><h3>08 // CONTROLS</h3>
         <dl>
           <div><dt>MOVE SELECTION</dt><dd>Arrow keys / WASD / joystick</dd></div>
           <div><dt>ROTATE</dt><dd>Space / gamepad A</dd></div>

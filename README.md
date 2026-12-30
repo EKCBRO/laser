@@ -17,6 +17,16 @@ the same computer, use http://10.0.2.2:8000. Stop the server with Ctrl+C.
 On a landscape phone, starting a run requests fullscreen if the browser
 supports it. Some browsers may keep their address bar visible.
 
+During a wave, click the on-screen Fire, Rotate, Fire, Rotate buttons in
+order to jump to wave 10. Your score is kept.
+
+Tap the opening splash screen six times to start a separate hard challenge.
+With a keyboard, focus the opening animation and press Space six times.
+Its generated board combines all mechanics with varying numbers of features;
+numbered portal entrances connect to exits with the same number. The usual
+timer, retries, scoring, and one-shot rule apply. Completing the challenge
+returns you to the opening screen.
+
 ## Share online with GitHub Pages
 
 Publish this folder as a public GitHub repository, then open the repository's
@@ -49,9 +59,9 @@ Project files:
   links game.js and style.css.
 - style.css contains separate desktop and phone layouts, including the
   landscape phone HUD and touch controls.
-- stage-text.js contains editable splash-screen text for feature waves
-  1, 3, 7, 11, and 15. Edit its title and message values; use `\n` for line
-  breaks.
+- stage-text.js contains editable splash-screen text for the hard challenge
+  and feature waves 1, 3, 7, 11, and 15. Edit its title and message values;
+  use `\n` for line breaks.
 - game.js contains all game state, procedural wave generation, beam
   simulation, drawing, sound, and keyboard, touch, on-screen, and gamepad
   input. The board is drawn on a 720x540 canvas.
@@ -59,10 +69,17 @@ Project files:
 Gameplay: guide one or more colored laser beams through rotatable mirrors
 and prisms to hit every matching target in one shot. Walls and color filters
 can block beams; prisms split beams, portals route beams across the board,
-and moving drones give bonus points. New mechanics appear in later waves:
+and hitting moving robots gives 25 points each, once per robot per wave,
+including retries. New mechanics appear in later waves:
 prisms at wave 3, portals at wave 7, dual red/cyan lasers and filters at
 wave 11, and rotatable blasters at wave 15. Players have a timer, limited
-retries, and recharging shot energy.
+retries, and recharging shot energy. Every wave and retry starts with 45
+seconds. Consecutive waves vary blaster and target positions while preserving
+solvable routes. Clearing a wave awards 100 points per target and 50 points
+per complete five seconds remaining. During the success message, click or tap
+to continue immediately. Its info button shows the wave score breakdown and
+holds the next wave while open; close it to resume the countdown, or click
+elsewhere to continue immediately.
 
 When making changes:
 - First inspect the relevant code and preserve existing behavior and the
