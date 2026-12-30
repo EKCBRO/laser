@@ -57,3 +57,45 @@ footer{display:flex;justify-content:space-between;color:#435b6c;font-size:8px;le
   .overlay-hint{margin-top:6px;font-size:8px}.eyebrow{font-size:8px}
   .final-score{font-size:16px;margin:4px 0}
 }
+
+.visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.overlay p{white-space:pre-line}
+.rotate-hint{display:none}
+.rotate-hint[hidden]{display:none}
+.rotate-phone{position:relative;display:block;flex:0 0 24px;width:24px;height:40px;border:2px solid currentColor;border-radius:5px;color:#54e8ff;animation:rotate-phone 2.4s ease-in-out infinite}
+.rotate-phone::after{position:absolute;bottom:2px;left:8px;width:4px;height:4px;border-radius:50%;background:currentColor;content:""}
+.rotate-hint p{flex:1;margin:0;color:#e5f7ff;font-size:13px;line-height:1.4}
+.rotate-hint button{min-height:44px;padding:8px 10px;border:1px solid #54e8ff;background:#101a2b;color:#e5f7ff;font-size:10px;font-weight:bold}
+@keyframes rotate-phone{0%,15%{transform:rotate(0)}50%,85%{transform:rotate(90deg)}100%{transform:rotate(0)}}
+
+@media(max-width:760px) and (orientation:portrait){
+  .rotate-hint:not([hidden]){display:flex;align-items:center;gap:12px;margin:8px 10px 0;padding:10px 12px;border:1px solid #3a6176;background:#0a1727}
+}
+@media(max-width:650px){
+  .controls{flex-wrap:wrap;justify-content:center}
+  .control-group.movement{flex:1 1 100%;justify-content:center}
+  .dpad{grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,44px)}
+  .dpad button{min-width:44px;min-height:44px}
+  .action-button{width:48px;height:48px}
+}
+@media(min-width:900px) and (min-height:501px){
+  .cabinet{display:grid;grid-template-columns:minmax(0,1fr) 250px;grid-template-areas:"masthead masthead" "game controls" "footer footer";gap:18px;max-width:1300px}
+  .masthead{grid-area:masthead;margin-bottom:0}
+  .game-shell{grid-area:game;min-width:0;align-self:start}
+  .control-deck{grid-area:controls;align-self:stretch;padding:20px;border-top:1px solid #1c3041}
+  .controls{flex-direction:column;align-items:stretch;padding:20px 0}
+  .control-group{justify-content:center}
+  .instructions{flex-direction:column;justify-content:flex-start}
+  footer{grid-area:footer}
+}
+@media(prefers-contrast:more){
+  .brand p,.live,.screen-top,.screen-bottom,.control-title,.control-title span:last-child,.control-group small,.instructions,footer,.overlay-hint,.guide-eyebrow,.guide-footer{color:#c3d6e2}
+  .overlay p,.guide-grid p,.solution-panel{color:#d5e5ee}
+  .icon-button,.system-controls button,.dpad button{border-color:#9bb6c7}
+  .screen,.game-shell,.control-deck{border-color:#7893a3}
+  .control-group small,.overlay-hint,footer{font-size:10px}
+  button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+}
+@media(prefers-reduced-motion:reduce){
+  .rotate-phone{animation:none;transform:rotate(90deg)}
+}

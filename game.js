@@ -23,6 +23,8 @@ const landscapeTime = document.getElementById('landscape-time');
 const landscapeEnergy = document.getElementById('landscape-energy');
 const landscapeEnergyBar = document.getElementById('landscape-energy-bar');
 const landscapeMessage = document.getElementById('landscape-message');
+const gameStatus = document.getElementById('game-status');
+const rotateHint = document.getElementById('rotate-hint');
 
 const COLS = 12, ROWS = 8, CELL = 51, LEFT = 54, TOP = 76;
 const FIRE_COST = 25, ROUND_TIME = 45, RETRY_LIMIT = 3;
@@ -214,15 +216,15 @@ function buildWave(wave) {
       return {x, y, color, direction, solution, rotatable: true, rotationCost: (solution - direction + 4) % 4};
     };
     emitter = makeEmitter(paths[0], 'red');
-    extraEmitter = makeEmitter(paths[2], 'green');
+    extraEmitter = makeEmitter(paths[2], 'cyan');
     portal = {
       entry: {side: flipX ? 'left' : 'right', index: paths[0][paths[0].length - 1][1]},
       exit: {side: exitSide, index: exitSide === 'left' || exitSide === 'right' ? exitY : exitX}
     };
     const rowAtFilter = path => path[path.length - 4][1];
     filters.set(key(transformX(4), rowAtFilter(paths[0])), 'red');
-    filters.set(key(transformX(4), rowAtFilter(alternatePaths[0])), 'green');
-    filters.set(key(transformX(3), rowAtFilter(paths[2])), 'green');
+    filters.set(key(transformX(4), rowAtFilter(alternatePaths[0])), 'cyan');
+    filters.set(key(transformX(3), rowAtFilter(paths[2])), 'cyan');
     filters.set(key(transformX(3), rowAtFilter(alternatePaths[1])), 'red');
     if (prismWave) {
       const [x, y] = paths[2][1], solution = paths[2][2][1] > y ? 1 : 3;
@@ -316,7 +318,7 @@ function buildWave(wave) {
     const [x, y] = path[path.length - 1];
     return {x, y};
   });
-  if (dual) { targets[0].color = 'red'; targets[1].color = 'green'; }
+  if (dual) { targets[0].color = 'red'; targets[1].color = 'cyan'; }
   const reserved = new Set();
   const mirrors = new Map();
   for (const corners of paths) {
@@ -513,7 +515,7 @@ function showSolution() {
   const beam = traceBeam(board);
   if (beam.hitTargets.size !== board.targets.length) {
     mode = 'over';
-    showOverlay('SOLUTION UNAVAILABLE.', `The solution for wave ${game.wave} could not be verified.<br>Start a new run to try again.`, 'PLAY AGAIN', game.score);
+    showOverlay('SOLUTION UNAVAILABLE.', `The solution for wave ${game.wave} could not be verified.\nStart a new run to try again.`, 'PLAY AGAIN', game.score);
     return;
   }
   game.board = board;
@@ -529,7 +531,7 @@ function showSolution() {
 
 function showOverlay(title, message, button, score, briefing = false) {
   overlayTitle.textContent = title;
-  overlayMessage.innerHTML = message;
+  overlayMessage.textContent = message;
   overlayEyebrow.textContent = briefing ? `✦ WAVE ${String(game.wave).padStart(2, '0')} // NEW FEATURE ✦` : '✦ INSERT YOURSELF INTO THE GAME ✦';
   overlayHint.textContent = briefing ? 'TIMER PAUSED // PRESS START OR ENTER TO BEGIN' : 'PRESS START OR ENTER TO PLAY';
   startButton.innerHTML = `${button} <span>→</span>`;
@@ -539,23 +541,16 @@ function showOverlay(title, message, button, score, briefing = false) {
 }
 
 function showFeatureBriefing() {
-  const briefings = {
-    1: ['ROTATE MIRRORS.', 'Rotate mirrors with Space or A to aim at the target.<br>Walls block beams; drones earn bonus points. Shots use energy.<br>Fire with Enter or B.'],
-    3: ['PRISMS SPLIT.', 'Rotate the prism to choose the split beam direction.<br>Hit both targets in the same shot.'],
-    7: ['PORTALS OPEN.', 'Lasers pass through the pink IN portal and re-enter at the cyan OUT portal.<br>The exit can be on any side.'],
-    11: ['COLOR FILTERS.', 'Red and green lasers fire together. Filter blocks only let their own color through.<br>Choose matching routes and hit both matching targets in one shot.'],
-    15: ['AIM EMITTERS.', 'Emitters can now appear inside the grid.<br>Select and rotate each emitter through four directions to aim its laser.']
-  };
-  const briefing = briefings[game.wave];
+  const briefing = window.PHOTON_STAGE_TEXT[game.wave];
   if (!briefing) return;
   mode = 'briefing';
-  showOverlay(briefing[0], briefing[1], 'BEGIN WAVE', null, true);
+  showOverlay(briefing.title, briefing.message, 'BEGIN WAVE', null, true);
 }
 
 function togglePause() {
   if (mode === 'playing') {
     mode = 'paused';
-    showOverlay('SIGNAL PAUSED.', 'Take a breath, pilot.<br>Your run is waiting.', 'RESUME RUN');
+    showOverlay('SIGNAL PAUSED.', 'Take a breath, pilot.\nYour run is waiting.', 'RESUME RUN');
   } else if (mode === 'paused') {
     mode = 'playing'; overlay.hidden = true;
   }
@@ -649,8 +644,10 @@ function fireLaser() {
     game.message = `${hitCount > 1 ? 'BOTH TARGETS' : 'TARGET'} LOCKED  +${500 + game.wave * 100 + bonus}`;
     game.messageTime = .8;
   } else if (hitCount) {
-    game.message = `${hitCount} / ${game.board.targets.length} TARGETS  //  HIT BOTH IN ONE SHOT`;
-    game.messageTime = 2;
+    game.message = game.board.targets.length === 2
+      ? 'You must destroy both targets with one shot. Try again.'
+      : `${hitCount} / ${game.board.targets.length} TARGETS  //  HIT BOTH IN ONE SHOT`;
+    game.messageTime = game.board.targets.length === 2 ? 3.5 : 2;
   } else if (game.beam.loop) {
     game.message = 'REFLECTION LOOP'; game.messageTime = 1;
   }
@@ -707,7 +704,7 @@ function update(dt) {
     playSound('over');
     if (game.retries > 0) {
       mode = 'retry';
-      showOverlay('TIME EXPIRED.', `Wave ${game.wave} // ${game.retries} ${game.retries === 1 ? 'retry' : 'retries'} remaining.<br>Score kept; drone bonuses once per wave.`, 'RETRY WAVE');
+      showOverlay('TIME EXPIRED.', `Wave ${game.wave} // ${game.retries} ${game.retries === 1 ? 'retry' : 'retries'} remaining.\nScore kept; drone bonuses once per wave.`, 'RETRY WAVE');
     } else {
       showSolution();
     }
@@ -729,12 +726,12 @@ function clearGlow() { ctx.shadowBlur = 0; }
 function center(x, y) { return [LEFT + (x + .5) * CELL, TOP + (y + .5) * CELL]; }
 
 function drawEmitter(x, y, now, color, direction) {
-  const green = color === 'green';
+  const cyan = color === 'cyan';
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate((direction === undefined ? 0 : direction) * Math.PI / 2);
-  glow(green ? '#36f59c' : '#28d9ef', 10);
-  ctx.fillStyle = green ? '#103c31' : '#102d42'; ctx.strokeStyle = green ? '#66f4ad' : '#62d8eb'; ctx.lineWidth = 1.5;
+  glow(cyan ? '#28d9ef' : '#ff3b30', 10);
+  ctx.fillStyle = cyan ? '#102d42' : '#451b20'; ctx.strokeStyle = cyan ? '#62d8eb' : '#ff7168'; ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(-21, -11); ctx.lineTo(-15, -17); ctx.lineTo(-3, -17);
   ctx.lineTo(3, -11); ctx.lineTo(3, 11); ctx.lineTo(-3, 17);
@@ -742,17 +739,17 @@ function drawEmitter(x, y, now, color, direction) {
   ctx.fill(); ctx.stroke();
   clearGlow();
 
-  ctx.fillStyle = green ? '#1b5b43' : '#1c4a60'; ctx.fillRect(-3, -8, 20, 16);
+  ctx.fillStyle = cyan ? '#1c4a60' : '#63292b'; ctx.fillRect(-3, -8, 20, 16);
   ctx.fillStyle = '#0a2434'; ctx.fillRect(0, -5, 17, 10);
-  ctx.fillStyle = green ? '#49a776' : '#438da1'; ctx.fillRect(2, -8, 3, 16); ctx.fillRect(9, -8, 3, 16);
-  ctx.fillStyle = green ? '#82f5b1' : '#76dbea'; ctx.fillRect(17, -10, 4, 20);
+  ctx.fillStyle = cyan ? '#438da1' : '#c54946'; ctx.fillRect(2, -8, 3, 16); ctx.fillRect(9, -8, 3, 16);
+  ctx.fillStyle = cyan ? '#76dbea' : '#ff8b7e'; ctx.fillRect(17, -10, 4, 20);
   ctx.fillStyle = '#184254'; ctx.fillRect(20, -7, 3, 14);
-  glow(green ? '#72ffb5' : '#59f5ff', 9); ctx.fillStyle = '#e0ffff'; ctx.fillRect(20, -4, 4, 8);
+  glow(cyan ? '#59f5ff' : '#ff9185', 9); ctx.fillStyle = '#fff0ed'; ctx.fillRect(20, -4, 4, 8);
 
   ctx.fillStyle = '#061923'; ctx.beginPath(); ctx.arc(-11, 0, 9, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = green ? '#68f7a4' : '#60dfee'; ctx.lineWidth = 1.5; ctx.stroke();
-  glow(green ? '#4dff99' : '#4cecff', 8 + Math.sin(now / 250) * 2);
-  ctx.fillStyle = green ? '#a1ffc2' : '#7df8ff'; ctx.beginPath(); ctx.arc(-11, 0, 4, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = cyan ? '#60dfee' : '#ff786f'; ctx.lineWidth = 1.5; ctx.stroke();
+  glow(cyan ? '#4cecff' : '#ff5e55', 8 + Math.sin(now / 250) * 2);
+  ctx.fillStyle = cyan ? '#7df8ff' : '#ff9b91'; ctx.beginPath(); ctx.arc(-11, 0, 4, 0, Math.PI * 2); ctx.fill();
   clearGlow(); ctx.fillStyle = '#baffff'; ctx.fillRect(-13, -2, 2, 2);
   ctx.fillStyle = '#80d8e5';
   for (const [bx, by] of [[-17, -11], [-5, -12], [-17, 11], [-5, 12]]) ctx.fillRect(bx, by, 2, 2);
@@ -761,16 +758,16 @@ function drawEmitter(x, y, now, color, direction) {
 
 function drawFilter(position, color) {
   const [col, row] = position.split(',').map(Number), [x, y] = center(col, row);
-  const green = color === 'green', accent = green ? '#66ff9d' : '#ff7ca3';
+  const cyan = color === 'cyan', accent = cyan ? '#52e6ff' : '#ff625f';
   ctx.save();
   glow(accent, 10);
-  ctx.fillStyle = green ? 'rgba(32, 181, 100, .25)' : 'rgba(223, 52, 104, .25)';
+  ctx.fillStyle = cyan ? 'rgba(24, 156, 194, .25)' : 'rgba(223, 52, 54, .25)';
   ctx.strokeStyle = accent; ctx.lineWidth = 2;
   ctx.fillRect(x - 18, y - 18, 36, 36); ctx.strokeRect(x - 18, y - 18, 36, 36);
-  clearGlow(); ctx.strokeStyle = green ? '#b9ffd0' : '#ffd4df'; ctx.lineWidth = 1;
+  clearGlow(); ctx.strokeStyle = cyan ? '#c1faff' : '#ffe0dc'; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(x - 13, y - 7); ctx.lineTo(x - 7, y - 13);
   ctx.moveTo(x + 7, y + 13); ctx.lineTo(x + 13, y + 7); ctx.stroke();
-  text(green ? 'G' : 'R', x, y, 13, '#ffffff', 'center', 'bold');
+  text(cyan ? 'C' : 'R', x, y, 13, '#ffffff', 'center', 'bold');
   ctx.restore();
 }
 
@@ -871,6 +868,8 @@ function boardMessage() {
 }
 
 function updateLandscapeHud() {
+  const message = boardMessage();
+  if (gameStatus.textContent !== message) gameStatus.textContent = message;
   if (!landscapeLayout.matches) return;
   const score = game ? game.score : 0, wave = game ? game.wave : 1;
   const time = game ? game.time : ROUND_TIME, energy = game ? game.energy : 100;
@@ -880,7 +879,7 @@ function updateLandscapeHud() {
     [landscapeRetries, String(game ? game.retries : RETRY_LIMIT)],
     [landscapeTime, `${Math.ceil(time)}s`],
     [landscapeEnergy, `${Math.floor(energy)}%`],
-    [landscapeMessage, boardMessage()]
+    [landscapeMessage, message]
   ];
   for (const [element, value] of values) {
     if (element.textContent !== value) element.textContent = value;
@@ -939,11 +938,11 @@ function drawBoard(now) {
   for (const target of board.targets) {
     if (game.explosions.some(explosion => explosion.x === target.x && explosion.y === target.y)) continue;
     const [tx, ty] = center(target.x, target.y);
-    const color = target.color === 'green' ? '#78ffad' : target.color === 'red' ? '#ff82a7' : '#ffd36e';
+    const color = target.color === 'cyan' ? '#55e6ff' : target.color === 'red' ? '#ff625f' : '#ffd36e';
     glow(color, 18); ctx.strokeStyle = color; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(tx, ty, 15 + Math.sin(now / 300) * 1.5, 0, Math.PI * 2); ctx.stroke();
     ctx.beginPath(); ctx.arc(tx, ty, 7, 0, Math.PI * 2); ctx.stroke(); clearGlow();
-    if (target.color) text(target.color === 'green' ? 'G' : 'R', tx, ty, 8, '#ffffff', 'center', 'bold');
+    if (target.color) text(target.color === 'cyan' ? 'C' : 'R', tx, ty, 8, '#ffffff', 'center', 'bold');
     else { ctx.fillStyle = '#ffdb83'; ctx.beginPath(); ctx.arc(tx, ty, 2, 0, Math.PI * 2); ctx.fill(); }
     ctx.lineWidth = 1;
   }
@@ -959,12 +958,14 @@ function drawBoard(now) {
         const x = LEFT + point.x * CELL, y = TOP + point.y * CELL;
         if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       });
-      const green = path.color === 'green';
+      const cyan = path.color === 'cyan';
       ctx.lineJoin = 'round'; ctx.lineCap = 'round';
       ctx.globalAlpha = Math.min(1, game.beamTime * 6);
-      glow(green ? '#35ff80' : '#ff316d', 18 + Math.sin(now / 40) * 5);
-      ctx.strokeStyle = green ? '#4eff99' : '#ff3976'; ctx.lineWidth = 7 + Math.sin(now / 45); ctx.stroke();
-      glow(green ? '#a1ffc3' : '#ff75a1', 10); ctx.strokeStyle = '#fffaff'; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.setLineDash(cyan ? [10, 7] : []);
+      glow(cyan ? '#12cfff' : '#ff302f', 18 + Math.sin(now / 40) * 5);
+      ctx.strokeStyle = cyan ? '#45e4ff' : '#ff4845'; ctx.lineWidth = 7 + Math.sin(now / 45); ctx.stroke();
+      glow(cyan ? '#a1f5ff' : '#ffaaa3', 10); ctx.strokeStyle = '#fffaff'; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.setLineDash([]);
     }
     clearGlow(); ctx.globalAlpha = 1; ctx.lineWidth = 1; ctx.lineCap = 'butt';
   }
@@ -1073,6 +1074,9 @@ function openInstructions() {
 }
 
 helpButton.addEventListener('click', openInstructions);
+document.getElementById('rotate-hint-close').addEventListener('click', () => {
+  rotateHint.hidden = true;
+});
 document.getElementById('close-instructions').addEventListener('click', () => instructionsDialog.close());
 instructionsDialog.addEventListener('close', () => {
   if (mode === 'instructions') mode = modeBeforeInstructions;
