@@ -6,6 +6,8 @@ const ctx = canvas.getContext('2d');
 const overlay = document.getElementById('overlay');
 const overlayTitle = document.getElementById('overlay-title');
 const overlayMessage = document.getElementById('overlay-message');
+const introDemo = document.getElementById('intro-demo');
+const featureDemo = document.getElementById('feature-demo');
 const overlayEyebrow = document.getElementById('overlay-eyebrow');
 const overlayHint = document.getElementById('overlay-hint');
 const finalScore = document.getElementById('final-score');
@@ -24,10 +26,12 @@ const landscapeEnergy = document.getElementById('landscape-energy');
 const landscapeEnergyBar = document.getElementById('landscape-energy-bar');
 const landscapeMessage = document.getElementById('landscape-message');
 const gameStatus = document.getElementById('game-status');
+const targetWarning = document.getElementById('target-warning');
 const rotateHint = document.getElementById('rotate-hint');
 
 const COLS = 12, ROWS = 8, CELL = 51, LEFT = 54, TOP = 76;
 const FIRE_COST = 25, ROUND_TIME = 45, RETRY_LIMIT = 3;
+const PARTIAL_TARGET_MESSAGE = 'You must destroy both targets with one shot. Try again.';
 const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 let game = null;
 let mode = 'ready';
@@ -530,6 +534,9 @@ function showSolution() {
 }
 
 function showOverlay(title, message, button, score, briefing = false) {
+  introDemo.setAttribute('hidden', '');
+  featureDemo.setAttribute('hidden', '');
+  introDemo.parentElement.classList.remove('intro-content', 'briefing-content');
   overlayTitle.textContent = title;
   overlayMessage.textContent = message;
   overlayEyebrow.textContent = briefing ? `✦ WAVE ${String(game.wave).padStart(2, '0')} // NEW FEATURE ✦` : '✦ INSERT YOURSELF INTO THE GAME ✦';
@@ -545,6 +552,20 @@ function showFeatureBriefing() {
   if (!briefing) return;
   mode = 'briefing';
   showOverlay(briefing.title, briefing.message, 'BEGIN WAVE', null, true);
+  const demoLabels = {
+    3: 'A prism splits one laser into two beams that hit two targets.',
+    7: 'A laser enters a pink portal from the left and emerges downward from a cyan portal.',
+    11: 'Red and cyan lasers pass through matching filters to matching targets. A cyan laser is blocked by a red filter.',
+    15: 'A blaster rotates inside the grid to aim at a target.'
+  };
+  if (game.wave === 1) {
+    introDemo.removeAttribute('hidden');
+  } else if (demoLabels[game.wave]) {
+    featureDemo.dataset.wave = game.wave;
+    featureDemo.setAttribute('aria-label', demoLabels[game.wave]);
+    featureDemo.removeAttribute('hidden');
+  } else return;
+  introDemo.parentElement.classList.add('briefing-content');
 }
 
 function togglePause() {
@@ -645,7 +666,7 @@ function fireLaser() {
     game.messageTime = .8;
   } else if (hitCount) {
     game.message = game.board.targets.length === 2
-      ? 'You must destroy both targets with one shot. Try again.'
+      ? PARTIAL_TARGET_MESSAGE
       : `${hitCount} / ${game.board.targets.length} TARGETS  //  HIT BOTH IN ONE SHOT`;
     game.messageTime = game.board.targets.length === 2 ? 3.5 : 2;
   } else if (game.beam.loop) {
@@ -660,7 +681,7 @@ function nextWave() {
   game.retries = RETRY_LIMIT; game.scoredEnemies.clear();
   game.shots = 0; game.rotations = 0;
   game.beam = null; game.beamTime = 0; game.explosions = [];
-  game.message = game.wave === 15 ? 'ROTATE EMITTERS  //  AIM THE LASERS' : game.board.emitters.length > 1 ? 'DUAL LASERS  //  MATCH BOTH TARGET COLORS' : game.board.portal ? 'PORTAL WAVE  //  PINK IN, CYAN OUT' : game.board.prism ? 'PRISM ARROW = SPLIT DIRECTION  //  HIT BOTH' : `WAVE ${String(game.wave).padStart(2, '0')}  //  INCOMING`;
+  game.message = game.wave === 15 ? 'ROTATE BLASTERS  //  AIM THE LASERS' : game.board.emitters.length > 1 ? 'DUAL LASERS  //  MATCH BOTH TARGET COLORS' : game.board.portal ? 'PORTAL WAVE  //  PINK IN, CYAN OUT' : game.board.prism ? 'PRISM ARROW = SPLIT DIRECTION  //  HIT BOTH' : `WAVE ${String(game.wave).padStart(2, '0')}  //  INCOMING`;
   game.messageTime = 2.5;
   playSound('wave');
   showFeatureBriefing();
@@ -777,7 +798,7 @@ function drawDrone(enemy, now) {
   ctx.translate(x, y + Math.sin(now / 330 + enemy.id) * .8);
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
 
-  ctx.strokeStyle = '#ee6881'; ctx.lineWidth = 2;
+  ctx.strokeStyle = '#a998ff'; ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(-5, -11); ctx.lineTo(-8, -18); ctx.lineTo(-11, -18);
   ctx.moveTo(5, -11); ctx.lineTo(8, -18); ctx.lineTo(11, -18);
@@ -786,26 +807,26 @@ function drawDrone(enemy, now) {
   ctx.moveTo(-5, 10); ctx.lineTo(-8, 17); ctx.lineTo(-12, 17);
   ctx.moveTo(5, 10); ctx.lineTo(8, 17); ctx.lineTo(12, 17);
   ctx.stroke();
-  glow('#ff456d', 8); ctx.fillStyle = '#ff879c';
+  glow('#a580ff', 8); ctx.fillStyle = '#d2c2ff';
   ctx.fillRect(-13, -20, 4, 4); ctx.fillRect(9, -20, 4, 4);
   clearGlow();
 
-  ctx.fillStyle = '#68263c'; ctx.strokeStyle = '#ed5c79'; ctx.lineWidth = 1.5;
+  ctx.fillStyle = '#40316c'; ctx.strokeStyle = '#b7a5ff'; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.moveTo(-10, 3); ctx.lineTo(10, 3); ctx.lineTo(8, 12); ctx.lineTo(-8, 12); ctx.closePath();
   ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#a93c57'; ctx.fillRect(-5, 7, 10, 3);
-  ctx.fillStyle = '#4a1a2e'; ctx.fillRect(-16, -5, 5, 9); ctx.fillRect(11, -5, 5, 9);
-  ctx.strokeStyle = '#ff8199'; ctx.strokeRect(-16, -5, 5, 9); ctx.strokeRect(11, -5, 5, 9);
+  ctx.fillStyle = '#9478df'; ctx.fillRect(-5, 7, 10, 3);
+  ctx.fillStyle = '#30244e'; ctx.fillRect(-16, -5, 5, 9); ctx.fillRect(11, -5, 5, 9);
+  ctx.strokeStyle = '#b7a5ff'; ctx.strokeRect(-16, -5, 5, 9); ctx.strokeRect(11, -5, 5, 9);
 
-  glow('#ff395f', 9); ctx.fillStyle = '#9b304b'; ctx.strokeStyle = '#ff8199';
+  glow('#9570ff', 9); ctx.fillStyle = '#7050b8'; ctx.strokeStyle = '#d2c2ff';
   ctx.beginPath();
   ctx.moveTo(-10, -12); ctx.lineTo(10, -12); ctx.lineTo(12, -8);
   ctx.lineTo(12, 3); ctx.lineTo(8, 6); ctx.lineTo(-8, 6);
   ctx.lineTo(-12, 3); ctx.lineTo(-12, -8); ctx.closePath();
   ctx.fill(); ctx.stroke();
-  clearGlow(); ctx.fillStyle = '#351322'; ctx.fillRect(-9, -6, 18, 7);
-  glow('#ff829a', 5); ctx.fillStyle = '#fff0f2'; ctx.fillRect(-7, -4, 5, 3); ctx.fillRect(2, -4, 5, 3);
-  clearGlow(); ctx.fillStyle = '#f18ba0'; ctx.fillRect(-5, 3, 10, 1);
+  clearGlow(); ctx.fillStyle = '#201839'; ctx.fillRect(-9, -6, 18, 7);
+  glow('#c9b8ff', 5); ctx.fillStyle = '#f5efff'; ctx.fillRect(-7, -4, 5, 3); ctx.fillRect(2, -4, 5, 3);
+  clearGlow(); ctx.fillStyle = '#c9b8ff'; ctx.fillRect(-5, 3, 10, 1);
   ctx.restore();
 }
 
@@ -824,7 +845,14 @@ function drawPortal(endpoint, label, now) {
   ctx.globalAlpha = 1; ctx.strokeStyle = '#f6ffff'; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.ellipse(0, 0, 2, 12, 0, 0, Math.PI * 2); ctx.stroke();
   ctx.restore();
-  text(label, x + outside.dx * 21, y + outside.dy * 21, 8, color, 'center', 'bold');
+  const direction = label === 'IN' ? -1 : 1;
+  ctx.save();
+  ctx.translate(x + outside.dx * 21, y + outside.dy * 21);
+  ctx.rotate(Math.atan2(outside.dy * direction, outside.dx * direction));
+  ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(7, 0);
+  ctx.moveTo(2, -5); ctx.lineTo(7, 0); ctx.lineTo(2, 5); ctx.stroke();
+  ctx.restore();
 }
 
 function drawHud() {
@@ -859,7 +887,7 @@ function boardMessage() {
   const selectedEmitter = board.emitters.find(emitter =>
     emitter.rotatable && emitter.x === cursor.x && emitter.y === cursor.y);
   if (selectedPrism) return 'PRISM ARROW = SPLIT DIRECTION  //  SPACE TO ROTATE';
-  if (selectedEmitter) return 'EMITTER SELECTED  //  SPACE TO AIM';
+  if (selectedEmitter) return 'BLASTER SELECTED  //  SPACE TO AIM';
   if (board.emitters.length > 1) return 'DUAL LASERS  //  MATCH GLASS & TARGET COLORS';
   if (board.portal) return 'PORTAL: PINK IN  //  CYAN OUT  //  HIT TARGET';
   if (board.prism) return 'ROTATE PRISM & MIRRORS  //  HIT BOTH IN ONE SHOT';
@@ -870,6 +898,9 @@ function boardMessage() {
 function updateLandscapeHud() {
   const message = boardMessage();
   if (gameStatus.textContent !== message) gameStatus.textContent = message;
+  const showTargetWarning = message === PARTIAL_TARGET_MESSAGE;
+  if (showTargetWarning && targetWarning.textContent !== message) targetWarning.textContent = message;
+  targetWarning.hidden = !showTargetWarning;
   if (!landscapeLayout.matches) return;
   const score = game ? game.score : 0, wave = game ? game.wave : 1;
   const time = game ? game.time : ROUND_TIME, energy = game ? game.energy : 100;
@@ -879,7 +910,7 @@ function updateLandscapeHud() {
     [landscapeRetries, String(game ? game.retries : RETRY_LIMIT)],
     [landscapeTime, `${Math.ceil(time)}s`],
     [landscapeEnergy, `${Math.floor(energy)}%`],
-    [landscapeMessage, message]
+    [landscapeMessage, showTargetWarning ? '' : message]
   ];
   for (const [element, value] of values) {
     if (element.textContent !== value) element.textContent = value;
@@ -1003,7 +1034,8 @@ function drawBoard(now) {
     ctx.beginPath(); ctx.moveTo(cx, cy + dy * length); ctx.lineTo(cx, cy); ctx.lineTo(cx + dx * length, cy); ctx.stroke();
   }
   clearGlow(); ctx.lineWidth = 1;
-  text(boardMessage(), 54, 511, 9, '#83aabc');
+  const message = boardMessage();
+  if (message !== PARTIAL_TARGET_MESSAGE) text(message, 54, 511, 9, '#83aabc');
   text('TARGET +5 SEC', 666, 511, 9, '#e9c271', 'right');
 }
 
@@ -1084,14 +1116,8 @@ instructionsDialog.addEventListener('close', () => {
   lastFrame = performance.now();
   canvas.focus({preventScroll: true});
 });
-document.querySelectorAll('[data-move]').forEach(button => button.addEventListener('click', () => {
-  const direction = {up: [0,-1], down: [0,1], left: [-1,0], right: [1,0]}[button.dataset.move];
-  moveCursor(...direction);
-}));
 document.getElementById('rotate').addEventListener('click', () => rotateSelected());
 document.getElementById('fire').addEventListener('click', () => { if (mode === 'playing') fireLaser(); else startOrResume(); });
-document.getElementById('pause').addEventListener('click', togglePause);
-document.getElementById('restart').addEventListener('click', newGame);
 startButton.addEventListener('click', startOrResume);
 document.getElementById('play-again').addEventListener('click', () => {
   newGame();

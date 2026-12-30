@@ -58,7 +58,7 @@ and prisms to hit every matching target in one shot. Walls and color filters
 can block beams; prisms split beams, portals route beams across the board,
 and moving drones give bonus points. New mechanics appear in later waves:
 prisms at wave 3, portals at wave 7, dual red/cyan lasers and filters at
-wave 11, and rotatable emitters at wave 15. Players have a timer, limited
+wave 11, and rotatable blasters at wave 15. Players have a timer, limited
 retries, and recharging shot energy.
 
 When making changes:
