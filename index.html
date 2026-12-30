@@ -99,11 +99,11 @@
                 <path d="M96 24 L110 38 L96 52 L82 38 Z" fill="#48245f" stroke="#e9b5ff" stroke-width="2"/>
                 <path d="M96 31 V44 M92 40 L96 44 L100 40" fill="none" stroke="#fff2ff" stroke-width="2"/>
                 <g transform="translate(184 38)">
-                  <use class="demo-target demo-hit-main" href="#demo-gold-target"/>
+                  <g class="demo-target demo-hit-main"><use href="#demo-gold-target"/></g>
                   <g class="demo-explosion demo-hit-main"><use href="#demo-target-explosion"/></g>
                 </g>
                 <g transform="translate(96 70)">
-                  <use class="demo-target demo-hit-branch" href="#demo-gold-target"/>
+                  <g class="demo-target demo-hit-branch"><use href="#demo-gold-target"/></g>
                   <g class="demo-explosion demo-hit-branch"><use href="#demo-target-explosion"/></g>
                 </g>
               </g>
@@ -122,7 +122,7 @@
                 <path d="M70 33 H78 M75 30 L78 33 L75 36" fill="none" stroke="#ff70b6" stroke-width="2"/>
                 <path d="M176 17 V25 M173 22 L176 25 L179 22" fill="none" stroke="#69f5ff" stroke-width="2"/>
                 <g transform="translate(160 64)">
-                  <use class="demo-target demo-hit-portal" href="#demo-gold-target"/>
+                  <g class="demo-target demo-hit-portal"><use href="#demo-gold-target"/></g>
                   <g class="demo-explosion demo-hit-portal"><use href="#demo-target-explosion"/></g>
                 </g>
               </g>
@@ -142,15 +142,17 @@
                 <text x="101" y="75" text-anchor="middle" fill="#fff" font-size="14" font-weight="bold">R</text>
                 <g transform="translate(182 14)">
                   <g class="demo-target demo-hit-main">
-                    <circle r="9" fill="#2a171b" stroke="#ff625f" stroke-width="3"/>
-                    <text y="4" text-anchor="middle" fill="#fff" font-size="10" font-weight="bold">R</text>
+                    <circle r="9" fill="#2a171b" stroke="#ff625f" stroke-width="1.8"/>
+                    <circle r="4.2" fill="none" stroke="#ff625f" stroke-width="1.8"/>
+                    <text y="2.3" text-anchor="middle" fill="#fff" font-size="6.5" font-weight="bold">R</text>
                   </g>
                   <g class="demo-explosion demo-hit-main"><use href="#demo-target-explosion"/></g>
                 </g>
                 <g transform="translate(182 42)">
                   <g class="demo-target demo-hit-main">
-                    <circle r="9" fill="#102b37" stroke="#55e6ff" stroke-width="3"/>
-                    <text y="4" text-anchor="middle" fill="#fff" font-size="10" font-weight="bold">C</text>
+                    <circle r="9" fill="#102b37" stroke="#55e6ff" stroke-width="1.8"/>
+                    <circle r="4.2" fill="none" stroke="#55e6ff" stroke-width="1.8"/>
+                    <text y="2.3" text-anchor="middle" fill="#fff" font-size="6.5" font-weight="bold">C</text>
                   </g>
                   <g class="demo-explosion demo-hit-main"><use href="#demo-target-explosion"/></g>
                 </g>
@@ -162,7 +164,7 @@
                 <path class="demo-beam demo-beam-core demo-aim-beam" pathLength="100" d="M95 42 H180"/>
                 <g class="demo-turn"><use href="#demo-red-emitter" x="81" y="42"/></g>
                 <g transform="translate(182 42)">
-                  <use class="demo-target demo-hit-aim" href="#demo-gold-target"/>
+                  <g class="demo-target demo-hit-aim"><use href="#demo-gold-target"/></g>
                   <g class="demo-explosion demo-hit-aim"><use href="#demo-target-explosion"/></g>
                 </g>
               </g>

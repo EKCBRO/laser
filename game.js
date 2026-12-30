@@ -949,7 +949,14 @@ function update(dt) {
     return;
   }
   if (game.transition > 0) {
-    if (!holdBreakdown) game.transition -= dt;
+    if (!holdBreakdown) {
+      const wasExploding = game.transition > SUCCESS_MESSAGE_DURATION;
+      game.transition -= dt;
+      if (wasExploding && game.transition <= SUCCESS_MESSAGE_DURATION) {
+        game.transition = SUCCESS_MESSAGE_DURATION;
+        game.messageTime = SUCCESS_MESSAGE_DURATION;
+      }
+    }
     if (game.transition <= 0) finishSuccessTransition();
   } else updateEnemies(dt);
 }
